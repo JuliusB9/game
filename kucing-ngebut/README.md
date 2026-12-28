@@ -4,22 +4,37 @@ Game balap 3D di browser. Lo nyetir Catvento, mobil sport hitam berkuping dan be
 
 - Skor naik dari jarak tempuh.
 - Nyalip mepet dapat bonus 50 poin, dan berlipat kalau beruntun.
+- Nyalip mepet juga ngisi NOS. Kalau udah 100%, NOS bisa dipakai: tambah 75 km/jam selama 4 detik, dan skor jaraknya dobel.
 - Makin jauh makin kencang dan makin ramai. Selalu ada satu jalur yang bisa dilewati.
+- Perhatiin lampu sein mobil lain: kiri berarti dia mau pindah ke kiri, kanan berarti ke kanan.
 
 ## Kontrol
 
 | Aksi | HP | Laptop |
 | --- | --- | --- |
 | Belok | Geser jari | Panah kiri dan kanan, atau A dan D |
+| NOS | Tombol NOS | Panah atas, W, atau Shift |
 | Rem | Tombol Rem | Panah bawah, S, atau spasi |
 | Jeda | Tombol Jeda | Esc atau P |
 
 ## Jalanin
 
-Buka `index.html` di browser. Butuh internet, karena library [three.js](https://threejs.org) 0.170.0 dan font dimuat dari CDN.
+Buka `index.html` di browser. Butuh internet, karena library [three.js](https://threejs.org) 0.170.0 dan font dimuat dari CDN. Kalau dibuka langsung dari folder, suara mesinnya pakai versi cadangan, karena browser nggak ngizinin baca berkas rekaman. Buat suara lengkap, buka lewat GitHub Pages atau server lokal.
 
 Kalau berat, ganti **Grafis** di menu ke `hemat`. Mode `otomatis` nurunin kualitas sendiri kalau perangkatnya kewalahan.
 
 ## Ngatur kesulitan
 
-Semua angkanya ada di bagian `RULES` di `index.html`: kecepatan, jarak antar mobil, dan bonus.
+Semua angkanya ada di bagian `RULES` di `index.html`: kecepatan, jarak antar mobil, bonus, dan NOS.
+
+## Kredit
+
+| Berkas | Asal | Lisensi |
+| --- | --- | --- |
+| `suara/mesin-gas.wav`, `suara/mesin-lepas.wav` | [Generic Flat 6 engine sound](https://opengameart.org/content/generic-flat-6-engine-sound) oleh DerMeehdrescher. Cuma namanya yang diganti (aslinya `acc_5500.wav` dan `dec_5500.wav`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.id) |
+| `suara/tabrakan.wav` | [Crash collision](https://opengameart.org/content/crash-collision) oleh qubodup, diubah ke WAV mono | CC0 |
+| `musik/autumn.mp3` | "Autumn" oleh HoliznaCC0, dari [Chill Beats](https://opengameart.org/content/chill-beats-collection) | CC0 |
+| `musik/blue-skies.mp3` | "Blue Skies" oleh HoliznaCC0, dari [Happy Lo-Fi](https://opengameart.org/content/happy-lo-fi-lofi-collection) | CC0 |
+| `musik/small-towns.mp3` | "Small Towns Smaller Lives" oleh HoliznaCC0, dari [Sad Lo-Fi](https://opengameart.org/content/sad-lo-fi-lofi-collectioni) | CC0 |
+
+Musiknya dikompres ulang dan volumenya diturunin. Suara NOS, angin, hujan, dan sebagian suara tabrakan dibuat langsung oleh kode gamenya.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kucing ngebut</title>
-<meta name="claude:search" content="Game balap 3D di browser: menyetir Catvento, mobil sport hitam bergaris oranye dengan kuping dan ekor kucing, di kota neon malam hari yang basah oleh hujan. Pemain pindah jalur menghindari mobil di depan, menyalip mepet untuk bonus, dan mengejar jarak terjauh. Dilihat dari belakang mobil, dengan pantulan jalan basah, kabut, dan papan nama neon berhuruf Jepang. Mirip traffic racer atau endless driving.">
+<meta name="claude:search" content="Game balap 3D di browser: menyetir Catvento, mobil sport hitam bergaris oranye dengan kuping dan ekor kucing, di kota neon malam hari yang basah oleh hujan. Pemain pindah jalur menghindari mobil di depan, menyalip mepet untuk bonus, dan mengejar jarak terjauh. Nyalip mepet mengisi NOS untuk melesat sebentar. Ada efek tabrakan, suara mesin yang mengikuti kecepatan, dan musik lofi. Dilihat dari belakang mobil, dengan pantulan jalan basah, kabut, dan papan nama neon berhuruf Jepang. Mirip traffic racer atau endless driving.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,500;0,700;1,700&display=swap">
 <style>
@@ -26,8 +26,15 @@ nav{position:absolute;right:14px;top:14px;display:flex;gap:8px}
 button{font:inherit;font-weight:700;color:#fff;cursor:pointer;min-height:44px;border:0;border-radius:8px;background:#1b1430cc;padding:8px 14px;pointer-events:auto;touch-action:manipulation}
 button:hover{background:#352a58}
 button:focus-visible{outline:3px solid #6ff2e3;outline-offset:3px}
-#sound[aria-pressed=false]{text-decoration:line-through;opacity:.7}
+#gauge i.on.nos{background:#38d6ff}
+[aria-pressed=false]{text-decoration:line-through;opacity:.7}
 #brake{position:absolute;right:16px;bottom:max(20px,env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;background:#c22318cc;font-size:20px;touch-action:none}
+#nos{position:absolute;right:16px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 108px);width:92px;height:92px;padding:0;border-radius:50%;background:conic-gradient(#38d6ff var(--n,0%),#1b1430cc 0);display:grid;place-items:center;touch-action:none;color:#bfeeff}
+#nos span{width:74px;height:74px;border-radius:50%;background:#150f26;display:grid;place-content:center;font-size:21px;font-style:italic;line-height:1.1;text-shadow:none}
+#nos small{font-size:13px;font-style:normal;font-weight:500}
+#nos.ready span{background:#38d6ff;color:#04222c}#nos.ready{box-shadow:0 0 26px #38d6ffb0}
+@media(max-height:480px){#nos{right:120px;bottom:max(20px,env(safe-area-inset-bottom))}}
+#panel #credit{font-size:14px;margin:14px 0 0;color:#cfc6e6}a{color:inherit}
 #panel{position:fixed;inset:auto 0 0;padding:120px max(20px,calc(50vw - 330px)) max(26px,env(safe-area-inset-bottom));background:linear-gradient(#0a071400,#0a0714e6 38%,#0a0714)}
 h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;font-weight:700}
 #panel p{margin:10px 0 18px;max-width:34em}
@@ -47,13 +54,15 @@ h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;fo
   <div id="call" aria-live="polite"></div>
   <div id="speed"><b>0</b> <span>km/h</span><div id="gauge"></div></div>
   <nav><button id="sound" type="button" aria-pressed="true">Suara</button><button id="pause" type="button">Jeda</button></nav>
-  <button id="brake" type="button" hidden>Rem</button>
+  <button id="nos" type="button" aria-label="NOS"><span>NOS<small></small></span></button>
+  <button id="brake" type="button">Rem</button>
 </div>
 <main id="panel">
   <h1 id="title">Kucing ngebut</h1>
   <p id="msg">Salip mobil di depan dan jangan sampai nabrak. Makin mepet nyalipnya, makin gede bonusnya.</p>
-  <p id="how">Geser jari ke kiri dan kanan. Di laptop, pakai tombol panah kiri dan kanan, lalu panah bawah buat ngerem.</p>
-  <div><button id="go" type="button" disabled>Memuat...</button><button id="gfx" type="button">Grafis: otomatis</button></div>
+  <p id="how">Geser jari ke kiri dan kanan, atau pakai tombol panah. Nyalip mepet ngisi NOS. Kalau udah penuh, tekan NOS atau panah atas buat ngebut dengan skor jarak dobel.</p>
+  <div><button id="go" type="button" disabled>Memuat...</button><button id="music" type="button">Musik: nyala</button><button id="gfx" type="button">Grafis: otomatis</button></div>
+  <p id="credit">Musik: <a href="https://opengameart.org/users/holizna" target="_blank" rel="noopener">HoliznaCC0</a>. Suara mesin: <a href="https://opengameart.org/content/generic-flat-6-engine-sound" target="_blank" rel="noopener">DerMeehdrescher</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.id" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
 </main>
 
 <script type="module">
@@ -104,6 +113,7 @@ const RULES = {
   rowTime: m => Math.max(0.85, 1.35 - m * 0.00016),        // jeda antar baris mobil (detik)
   rowSize: m => { const r = Math.random(), d = Math.min(1, m / 2500); return r < .5 - d * .3 ? 1 : r < .95 - d * .3 ? 2 : 3 },
   nearGap: 2.8, nearBonus: 50,
+  nos: { fill: combo => Math.min(.4, .25 + combo * .04), time: 4, extra: 75, score: 2 },   // NOS cuma bisa dipakai kalau meterannya penuh
 };
 
 // ---------------------------------------------------------------- Renderer
@@ -394,6 +404,38 @@ M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THRE
   tail.add(t.build()); tail.position.set(0, .83, 2.02); body.add(tail);
 }
 
+// Api NOS dari knalpot
+const flames = new THREE.Group(); flames.visible = false; body.add(flames);
+{
+  const cone = (rad, len, color, k0, x) => { const g = new THREE.ConeGeometry(rad, len, 16, 1, true), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, 1 - a.getY(i)); g.rotateX(Math.PI / 2); g.translate(0, 0, len / 2); const k = new Kit(); k.add('cone', g, color, 0, 0, 0, 0, 0, 0, k0); const m = k.build(); m.position.set(x, .262, 2.41); flames.add(m) };
+  for (const x of [-.72, .72]) { cone(.13, 1.9, '#2f8bff', 3.2, x); cone(.085, 1.15, '#8fe6ff', 6, x); cone(.05, .5, '#ffffff', 9, x) }
+  const h = new Kit(); for (const x of [-.72, .72]) h.plane('halo', 1.9, 1.5, '#39b4ff', x, .3, 2.7, 0, null, 1.3); flames.add(h.build());
+}
+// Tabrakan: percikan api, serpihan, asap, kilat
+const boom = new THREE.PointLight(0xffa040, 0, 30, 1.6); scene.add(boom);
+const SP = 170, spark = Array.from({ length: SP }, () => ({ life: 0, p: new V3(), v: new V3() })), sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SP * 6), 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SP * 6), 3));
+const sparks = new THREE.LineSegments(sparkGeo, new THREE.LineBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); sparks.frustumCulled = sparks.visible = false; scene.add(sparks);
+const NONE = new V3(0, 0, 0), DB = 46, bits = Array.from({ length: DB }, () => ({ p: new V3(), v: new V3(), r: new THREE.Euler(), w: new V3(), s: new V3() })), debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .35, metalness: .4 }), DB); debris.frustumCulled = debris.visible = false; scene.add(debris);
+const puffs = Array.from({ length: 22 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ alphaMap: haloMap, color: 0x5a5068, transparent: true, depthWrite: false, opacity: 0 })); m.visible = false; scene.add(m); return { m, life: 0, max: 1, v: new V3() } });
+function emitSparks(n, x, y, z, power) { for (const q of spark) { if (n <= 0) return; if (q.life > 0) continue; n--; q.life = q.max = rnd(.35, 1.1); q.p.set(x + rnd(-.5, .5), y + rnd(-.2, .2), z + rnd(-.3, .3)); q.v.set(rnd(-1, 1) * power, rnd(.15, 1) * power * .8, rnd(-.9, .6) * power) } }
+function emitSmoke(n, x, y, z) { for (const q of puffs) { if (n <= 0) return; if (q.life > 0) continue; n--; q.life = q.max = rnd(1, 2.1); q.m.position.set(x + rnd(-.7, .7), y + rnd(.3), z + rnd(-.5, .5)); q.v.set(rnd(-1, 1), rnd(1, 2.4), rnd(-.6, 1.4)); q.m.visible = true; q.m.material.rotation = rnd(6) } }
+function explode(x, z, color) {
+  emitSparks(130, x, .6, z, 11); emitSmoke(12, x, .5, z); boom.position.set(x, 1.2, z + .5); boom.intensity = 420; debris.visible = true;
+  bits.forEach((b, i) => { b.p.set(x + rnd(-.7, .7), rnd(.4, 1), z + rnd(-.4, .4)); b.v.set(rnd(-6, 6), rnd(2, 8.5), rnd(-9, 5)); b.w.set(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)); b.r.set(rnd(6), rnd(6), rnd(6)); const glass = i % 3 === 0; b.s.set(rnd(.05, glass ? .1 : .34), rnd(.02, .07), rnd(.05, glass ? .1 : .26)); debris.setColorAt(i, tint.set(glass ? '#bfe4ff' : i % 3 === 1 ? '#0c0c10' : pick([color, '#ff6a14']))) });
+  debris.instanceColor.needsUpdate = true;
+}
+function particles(dt, move) {
+  boom.intensity *= Math.exp(-dt * 7);
+  const P = sparkGeo.attributes.position.array, C = sparkGeo.attributes.color.array; let any = false;
+  spark.forEach((q, i) => { const k = i * 6; if (q.life <= 0) { P.fill(0, k, k + 6); C.fill(0, k, k + 6); return } any = true; q.life -= dt; q.v.y -= 17 * dt; q.p.addScaledVector(q.v, dt); q.p.z += move; if (q.p.y < .03) { q.p.y = .03; q.v.y *= -.45; q.v.x *= .7; q.v.z *= .7 }
+    const a = Math.max(0, q.life / q.max); P[k] = q.p.x; P[k + 1] = q.p.y; P[k + 2] = q.p.z; P[k + 3] = q.p.x - q.v.x * .035; P[k + 4] = q.p.y - q.v.y * .035; P[k + 5] = q.p.z - q.v.z * .035 - move; C[k] = 9 * a; C[k + 1] = 4.6 * a * a; C[k + 2] = 1.3 * a * a * a; C[k + 3] = 3 * a; C[k + 4] = .8 * a; C[k + 5] = .1 * a });
+  sparks.visible = any; sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
+  for (const q of puffs) if (q.life > 0) { q.life -= dt; q.m.position.addScaledVector(q.v, dt); q.m.position.z += move; const u = 1 - q.life / q.max; q.m.scale.setScalar(1.2 + u * 4.2); q.m.material.opacity = Math.max(0, Math.min(1, u * 8) * (1 - u) * .62); q.m.visible = q.life > 0 }
+  if (debris.visible) { bits.forEach((b, i) => { b.v.y -= 16 * dt; b.p.addScaledVector(b.v, dt); b.p.z += move; if (b.p.y < .04) { b.p.y = .04; b.v.y = Math.abs(b.v.y) * .35; b.v.x *= .6; b.v.z *= .6; b.w.multiplyScalar(.5) } b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt; debris.setMatrixAt(i, X1.compose(b.p, Q.setFromEuler(b.r), b.p.z > 3.6 ? NONE : b.s)) }); debris.instanceMatrix.needsUpdate = true }
+}
+function clearCrash() { spark.forEach(q => q.life = 0); puffs.forEach(q => { q.life = 0; q.m.visible = false }); debris.visible = false; boom.intensity = 0 }
+
 // ---------------------------------------------------------------- Kota: 6 potongan jalan yang diputar terus
 const LEN = 56, N = 6, LOOP = LEN * N, chunks = [];
 function signAt(k, s, w, x, y, z, ry, glow = 1) {
@@ -471,10 +513,10 @@ sky.renderOrder = -2; scene.add(sky);
 // ---------------------------------------------------------------- Jalan basah: aspal, garis, genangan, pantulan
 const refl = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const road = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 420).rotateX(-Math.PI / 2).translate(0, 0, -190), new THREE.ShaderMaterial({
-  uniforms: { refl: { value: refl.texture }, noise: { value: noiseMap }, res: { value: new THREE.Vector2() }, fogC: { value: FOG }, dens: { value: .0078 }, scroll: { value: 0 }, time: { value: 0 }, carX: { value: 0 }, brake: { value: 0 } },
+  uniforms: { refl: { value: refl.texture }, noise: { value: noiseMap }, res: { value: new THREE.Vector2() }, fogC: { value: FOG }, dens: { value: .0078 }, scroll: { value: 0 }, time: { value: 0 }, carX: { value: 0 }, brake: { value: 0 }, nos: { value: 0 } },
   vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader: `
-uniform sampler2D refl,noise;uniform vec2 res;uniform vec3 fogC;uniform float dens,scroll,time,carX,brake;varying vec3 w;
+uniform sampler2D refl,noise;uniform vec2 res;uniform vec3 fogC;uniform float dens,scroll,time,carX,brake,nos;varying vec3 w;
 float band(float v,float c,float h){float a=fwidth(v);return smoothstep(h+a,h-a*.2,abs(v-c));}
 void main(){
   float t=scroll-w.z; vec2 g=vec2(w.x,t); float dist=distance(w,cameraPosition);
@@ -491,7 +533,7 @@ void main(){
   float lz=mod(t+46.,28.)-14.; float lamp=exp(-(pow(abs(w.x)-7.8,2.)*.09+lz*lz*.05));
   float hz=-w.z-2.; float head=hz>0.?exp(-pow((w.x-carX)/(1.1+hz*.13),2.))*smoothstep(0.,5.,hz)*exp(-hz*.045):0.;
   float bz=w.z-2.2; float tail=bz>-.5?exp(-pow((w.x-carX)/(1.1+bz*.25),2.))*exp(-max(bz,0.)*.42):0.;
-  col+=(col*9.+.004)*(vec3(1.,.66,.36)*lamp*.55+vec3(1.,.93,.8)*head*1.1)+(col*8.+.012)*vec3(1.,.34,.05)*tail*(.5+brake);
+  col+=(col*9.+.004)*(vec3(1.,.66,.36)*lamp*.55+vec3(1.,.93,.8)*head*1.1)+(col*8.+.012)*mix(vec3(1.,.34,.05)*(.5+brake),vec3(.25,.75,1.)*2.6,nos)*tail;
   float sh=smoothstep(1.35,.75,abs(w.x-carX))*smoothstep(2.9,1.9,abs(w.z)); col*=1.-.85*sh;
   // pantulan
   vec2 wave=(vec2(n1.g,n3.g)-.5)*(1.-.75*puddle)+(texture2D(noise,g/3.+time*.12).gr-.5)*.22;
@@ -515,15 +557,15 @@ rain.frustumCulled = false; scene.add(rain);
 // ---------------------------------------------------------------- Pascaproses: bloom, blur kecepatan, warna film
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .62, .75, .82);
-const film = new ShaderPass({ uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, time: { value: 0 }, hit: { value: 0 } },
+const film = new ShaderPass({ uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, time: { value: 0 }, hit: { value: 0 }, nos: { value: 0 }, ring: { value: 9 }, flash: { value: 0 }, asp: { value: 1 } },
   vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `uniform sampler2D tDiffuse;uniform float blur,time,hit;varying vec2 q;
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float blur,time,hit,nos,ring,flash,asp;varying vec2 q;
 vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 c=vec2(.5,.52),d=q-c;float r=length(d),k=blur*smoothstep(.28,.85,r);vec3 s=vec3(0.);float jit=fract(sin(dot(q*vec2(733.,911.)+time,vec2(12.9898,78.233)))*43758.5453);
+void main(){vec2 c=vec2(.5,.52),d=q-c;vec2 o=(q-vec2(.5,.4))*vec2(asp,1.);float w=length(o)-ring;d-=normalize(o+1e-4)*exp(-w*w*160.)*.05*max(0.,1.-ring);float r=length(d),k=blur*smoothstep(.28,.85,r);vec3 s=vec3(0.);float jit=fract(sin(dot(q*vec2(733.,911.)+time,vec2(12.9898,78.233)))*43758.5453);
 for(int i=0;i<6;i++){float f=1.-k*(float(i)+jit)/6.;s+=texture2D(tDiffuse,c+d*f).rgb;}s/=6.;
-float ca=.0009+hit*.01;s.r=mix(s.r,texture2D(tDiffuse,c+d*(1.+ca*2.)).r,.5);s.b=mix(s.b,texture2D(tDiffuse,c+d*(1.-ca*2.)).b,.5);
+float ca=.0009+hit*.01+nos*.006;s.r=mix(s.r,texture2D(tDiffuse,c+d*(1.+ca*2.)).r,.5);s.b=mix(s.b,texture2D(tDiffuse,c+d*(1.-ca*2.)).b,.5);
 s=aces(s*1.18);float l=dot(s,vec3(.3,.59,.11));s=mix(vec3(l),s,1.14);s+=vec3(.006,.0,.02)*(1.-l);s*=mix(vec3(.93,.97,1.07),vec3(1.05,1.,.94),smoothstep(.05,.6,l));
-s*=1.-.42*smoothstep(.35,.95,r);s=mix(s,vec3(.9,.12,.05),hit*.35);
+s*=1.-.42*smoothstep(.35,.95,r);s+=nos*vec3(.0,.16,.26)*smoothstep(.3,.85,r);s=mix(s,vec3(.9,.12,.05),hit*.22*smoothstep(.15,.8,r));s=mix(s,vec3(1.,.93,.82),flash);
 s=mix(12.92*s,1.055*pow(max(s,0.),vec3(1./2.4))-.055,step(.0031308,s));
 s+=(fract(sin(dot(q*vec2(913.,517.)+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;gl_FragColor=vec4(s,1.);}` });
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(film);
@@ -551,13 +593,16 @@ function watch(dt) {
 }
 
 // ---------------------------------------------------------------- Lalu lintas
+function seinLamp(x, y, z, parent, size = 1) { const k = new Kit(); k.box('glow', .15 * size, .17 * size, .04, '#ffae1a', x, y, z, 5); k.plane('halo', 1.6 * size, 1.25 * size, '#ff9a1c', x, y, z + .12, 0, null, 2); const b = k.build(); b.visible = false; parent.add(b); return b }
+const seinP = [-1, 1].map(x => seinLamp(x * .955, .6, 2.4, body, .62));      // sein mobil pemain
+const sein = (lamps, side, on) => { lamps[0].visible = on && (side < 0 || side === 2); lamps[1].visible = on && (side > 0) };      // -1 kiri, 1 kanan, 2 dua-duanya, 0 mati
 const pool = ['sedan', 'taxi', 'van', 'sedan', 'truck', 'sedan', 'sedan', 'van', 'taxi', 'sedan', 'truck', 'sedan', 'van', 'sedan', 'taxi', 'sedan', 'sedan', 'van', 'sedan', 'truck', 'sedan', 'taxi', 'sedan', 'van'].map((type, i) => {
   const k = new Kit(), len = carParts(k, type, type === 'taxi' ? '#ffb81c' : PAINTS[i % PAINTS.length]), o = k.build(); o.visible = false; scene.add(o);
-  const b = new THREE.Group(), bk = new Kit(); for (const x of [-1, 1]) bk.plane('halo', 1.5, 1.2, '#ff9a1c', x * .85, .75, len / 2 + .2, 0, null, 2.2); b.add(...bk.build().children); o.add(b); b.visible = false;
-  return { o, len, blink: b, on: false };
+  const blink = [-1, 1].map(x => seinLamp(x * (type === 'truck' ? .98 : .86), type === 'truck' ? .68 : .74, len / 2 + .06, o));      // [kiri, kanan]
+  return { o, len, blink, on: false, color: type === 'taxi' ? '#ffb81c' : type === 'truck' ? '#cfd3da' : PAINTS[i % PAINTS.length] };
 });
 
-const g = { mode: 'menu', v: 120, x: 0, goal: 0, vx: 0, scroll: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, cars: [], safe: 1, row: 0, crashT: 0, spin: 0, hit: 0 };
+const g = { mode: 'menu', v: 120, x: 0, goal: 0, vx: 0, scroll: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, cars: [], safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, glowN: 0, ring: 9, flash: 0, hop: 0, hopV: 0, side: 0, sideT: 0 };
 let best = +store.get('kucing-ngebut-best') || 0;
 const score = () => Math.floor(g.dist) + g.bonus;
 
@@ -566,70 +611,140 @@ function addRow(z) {
   const lanes = [0, 1, 2, 3].filter(l => l !== g.safe).sort(() => Math.random() - .5).slice(0, RULES.rowSize(g.mode === 'menu' ? 0 : g.dist));
   for (const l of lanes) {
     const c = pick(pool.filter(p => !p.on)); if (!c) return;
-    Object.assign(c, { on: true, lane: l, x: LANES[l], z: z + rnd(-3, 3), safe: g.safe, turn: 0, to: 0, passed: false }); c.o.visible = true; g.cars.push(c);
+    Object.assign(c, { on: true, lane: l, x: LANES[l], z: z + rnd(-3, 3), safe: g.safe, turn: 0, to: 0, passed: false, hit: null, yaw: 0 }); c.o.visible = true; g.cars.push(c);
   }
 }
-function freeCar(c) { c.on = c.o.visible = c.blink.visible = false }
+function freeCar(c) { c.on = c.o.visible = false; sein(c.blink, 0, false) }
 function reset() {
-  g.cars.forEach(freeCar); Object.assign(g, { cars: [], v: 95, x: LANES[1], goal: LANES[1], vx: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, safe: 1, row: 0, crashT: 0, spin: 0, hit: 0 });
+  g.cars.forEach(freeCar); Object.assign(g, { cars: [], v: 95, x: LANES[1], goal: LANES[1], vx: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, ring: 9, flash: 0, hop: 0, hopV: 0, side: 0, sideT: 0 });
+  clearCrash(); nosHud();
   for (let z = -95; z > -270; z -= 34) addRow(z);
 }
 
 // ---------------------------------------------------------------- Kontrol
 const keys = new Set(), KEY = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowDown: 'b', s: 'b', S: 'b', ' ': 'b' };
 let drag = null, foot = false;
-addEventListener('keydown', e => { if (e.target.closest?.('button') && e.key === ' ') return; if (KEY[e.key]) { keys.add(KEY[e.key]); e.preventDefault() } else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat) g.mode === 'pause' ? start() : pause() });
+addEventListener('keydown', e => { if (e.target.closest?.('button') && e.key === ' ') return; if (KEY[e.key]) { keys.add(KEY[e.key]); e.preventDefault() } else if (['ArrowUp', 'w', 'W', 'Shift'].includes(e.key)) { if (!e.repeat) nitro(); e.preventDefault() } else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat) g.mode === 'pause' ? start() : pause() });
 addEventListener('keyup', e => keys.delete(KEY[e.key]));
 const view = $('view');
-view.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX }; view.setPointerCapture(e.pointerId); if (e.pointerType === 'touch') $('brake').hidden = false });
+view.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX }; view.setPointerCapture(e.pointerId) });
 view.addEventListener('pointermove', e => { if (drag?.id !== e.pointerId || g.mode !== 'play') return; g.goal = clamp(g.goal + (e.clientX - drag.x) / Math.min(innerWidth, 620) * 15, -5.9, 5.9); drag.x = e.clientX });
 for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (drag?.id === e.pointerId) drag = null });
 $('brake').addEventListener('pointerdown', e => { foot = true; $('brake').setPointerCapture(e.pointerId) });
 for (const n of ['pointerup', 'pointercancel']) $('brake').addEventListener(n, () => foot = false);
-if (matchMedia('(pointer:coarse)').matches) $('brake').hidden = false;
+$('nos').addEventListener('pointerdown', e => { e.preventDefault(); nitro() });
+$('nos').addEventListener('click', e => { if (e.detail === 0) nitro(); $('nos').blur() });
 
 // ---------------------------------------------------------------- Suara
-let au = null, sound = true;
+// Mesin: dua rekaman loop di 5500 RPM (digas dan lepas gas). Nadanya ikut RPM, RPM-nya ikut kecepatan dan gigi.
+const GEARS = [0, 62, 98, 134, 172, 212, 252, 310];
+let au = null, sound = store.get('kucing-ngebut-suara') !== 'mati';
+const eng = { gear: 1, rpm: 3000, load: 0, shift: 0 };
 function audio() {
   if (au || !window.AudioContext) return;
-  const c = new AudioContext(), out = c.createGain(); out.gain.value = .8; out.connect(c.destination);
+  const c = new AudioContext(), out = c.createGain(), comp = c.createDynamicsCompressor(); out.gain.value = sound ? .9 : 0; out.connect(comp).connect(c.destination);
+  const gain = (v, to) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n }, filter = (type, f, q, to, db = 0) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = db; n.connect(to); return n };
   const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const noise = (type, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), v = c.createGain(); s.buffer = buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(out); s.start(rnd()); return { b, v } };
-  const lp = c.createBiquadFilter(), ev = c.createGain(); lp.type = 'lowpass'; ev.gain.value = 0; lp.connect(ev).connect(out);
-  const osc = [['sawtooth', 1], ['square', .5], ['sawtooth', 1.01]].map(([t, m]) => { const o = c.createOscillator(); o.type = t; o.connect(lp); o.start(); return [o, m] });
-  au = { c, out, osc, lp, ev, rain: noise('highpass', 2600, .3), wind: noise('bandpass', 500, .6), fx: noise('bandpass', 900, .8) };
+  const hiss = (type, f, q) => { const s = c.createBufferSource(), v = gain(0, out), b = filter(type, f, q, v); s.buffer = buf; s.loop = true; s.connect(b); s.start(0, rnd(1.5)); return { b, v } };
+  const bus = gain(0, out), low = filter('lowpass', 2400, .5, bus), warm = filter('lowshelf', 170, .7, low, 7);
+  au = { c, out, buf, gain, filter, bus, low, warm, rain: hiss('highpass', 2600, .3), wind: hiss('bandpass', 520, .5), jet: hiss('bandpass', 1400, .7), loops: null, synth: null, smp: {} };
+  const load = n => fetch('suara/' + n + '.wav').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer() }).then(b => c.decodeAudioData(b));
+  const loop = b => { const s = c.createBufferSource(), v = gain(0, warm); s.buffer = b; s.loop = true; s.connect(v); s.start(); return { s, v } };
+  Promise.all([load('mesin-gas'), load('mesin-lepas')]).then(([a, b]) => au.loops = [loop(a), loop(b)]).catch(() => {      // cadangan kalau berkas suara nggak bisa dibuka
+    au.synth = [['sawtooth', 1], ['square', .5], ['sawtooth', 1.01]].map(([t, m]) => { const o = c.createOscillator(); o.type = t; o.connect(gain(.22, warm)); o.start(); return [o, m] });
+  });
+  load('tabrakan').then(b => au.smp.crash = b).catch(() => {});
 }
-function hum() {
+function hum(dt) {
+  const v = g.v, play = g.mode === 'play', on = play || g.mode === 'crash', n = g.boost > 0 ? 1 : 0;
+  while (eng.gear < 7 && v > GEARS[eng.gear] + 2) { eng.gear++; eng.shift = .16 }
+  while (eng.gear > 1 && v < GEARS[eng.gear - 1] - 5) { eng.gear--; eng.shift = .1 }
+  const lo = GEARS[eng.gear - 1], hi = GEARS[eng.gear], first = eng.gear === 1;
+  const want = play ? (first ? 2600 : 4700) + clamp((v - lo) / (hi - lo), 0, 1.05) * (first ? 5000 : 3500) + n * 500 : g.mode === 'crash' ? 1500 + v * 12 : 2600;
+  eng.rpm += (want - eng.rpm) * Math.min(1, dt * (eng.shift > 0 ? 16 : 9)); eng.shift -= dt;
+  eng.load += ((play && !g.braking && eng.shift <= 0 ? 1 : 0) - eng.load) * Math.min(1, dt * 12);
   if (!au) return;
-  const t = au.c.currentTime, on = g.mode === 'play' || g.mode === 'crash', v = g.v, gear = clamp(Math.floor(v / 48), 0, 4), rpm = 52 + (v - gear * 48) * 1.15 + gear * 9;
-  for (const [o, m] of au.osc) o.frequency.setTargetAtTime(rpm * m, t, .06);
-  au.lp.frequency.setTargetAtTime(260 + v * 3, t, .1); au.ev.gain.setTargetAtTime(on ? .055 : 0, t, .1);
-  au.rain.v.gain.setTargetAtTime(g.mode === 'pause' ? 0 : .018, t, .3); au.wind.v.gain.setTargetAtTime(on ? v / 215 * .09 : 0, t, .2);
-  au.out.gain.setTargetAtTime(sound ? .8 : 0, t, .03);
+  const t = au.c.currentTime, set = (p, x, k = .05) => p.setTargetAtTime(x, t, k), r = clamp(eng.rpm + Math.sin(g.t * 9) * 25, 1500, 8900) / 5500, rev = clamp((eng.rpm - 2500) / 6000, 0, 1);
+  if (au.loops) { for (const l of au.loops) set(l.s.playbackRate, r, .02); set(au.loops[0].v.gain, .25 + eng.load * .85); set(au.loops[1].v.gain, (1 - eng.load) * .5) }
+  if (au.synth) for (const [o, m] of au.synth) set(o.frequency, r * 137 * m, .03);
+  set(au.low.frequency, 1100 + rev * 3600 + eng.load * 900 + n * 2500);
+  set(au.bus.gain, on ? (.24 + rev * .16 + n * .12) * (eng.shift > .04 ? .45 : 1) * (play ? 1 : .5) : 0, .04);
+  set(au.rain.v.gain, g.mode === 'pause' ? 0 : .014, .3); set(au.wind.v.gain, on ? (v / 215) ** 2 * .055 : 0, .2);
+  set(au.jet.v.gain, n * .13, n ? .05 : .2); set(au.jet.b.frequency, 1100 + n * 1500, .5); set(au.out.gain, sound ? .9 : 0, .03);
 }
-function whoosh(f, vol, time) { if (!au) return; const t = au.c.currentTime, n = au.fx; n.b.frequency.cancelScheduledValues(t); n.v.gain.cancelScheduledValues(t); n.b.frequency.setValueAtTime(f, t); n.b.frequency.exponentialRampToValueAtTime(f * .3, t + time); n.v.gain.setValueAtTime(vol, t); n.v.gain.exponentialRampToValueAtTime(.0001, t + time) }
+// potongan suara pendek
+function burst(type, f0, f1, vol, time, { q = .8, pan = 0, delay = 0 } = {}) {
+  if (!au) return;
+  const c = au.c, t = c.currentTime + delay, s = c.createBufferSource(), p = c.createStereoPanner(), v = au.gain(0, p), b = au.filter(type, f0, q, v);
+  p.pan.value = clamp(pan, -1, 1); p.connect(au.out); s.buffer = au.buf; s.loop = true; s.connect(b);
+  b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + time);
+  v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + Math.min(.03, time * .2)); v.gain.exponentialRampToValueAtTime(.0001, t + time);
+  s.start(t, rnd(1.5)); s.stop(t + time + .02);
+}
+function note(type, f0, f1, vol, time, delay = 0) {
+  if (!au) return;
+  const c = au.c, t = c.currentTime + delay, o = c.createOscillator(), v = au.gain(0, au.out);
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + time);
+  v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .006); v.gain.exponentialRampToValueAtTime(.0001, t + time);
+  o.connect(v); o.start(t); o.stop(t + time + .02);
+}
+const whoosh = (f, vol, time, dx = 0) => burst('bandpass', f, f * .3, vol, time, { pan: dx / 4 });
+const readySound = () => { note('sine', 880, 880, .12, .14); note('sine', 1320, 1320, .12, .3, .1) };
+const nosSound = () => { burst('highpass', 1800, 6000, .3, .35); burst('bandpass', 300, 2600, .4, .9, { q: 1.2 }); note('sine', 70, 38, .5, .5) };
+const nosEnd = () => burst('highpass', 5000, 1600, .2, .45);
+function crashSound(force) {
+  const k = .6 + force * .4;
+  if (au?.smp.crash) { const s = au.c.createBufferSource(); s.buffer = au.smp.crash; s.playbackRate.value = .7; s.connect(au.gain(1.3 * k, au.out)); s.start() }
+  note('sine', 130, 30, .95 * k, .7); burst('lowpass', 3200, 160, k, .85); burst('highpass', 3000, 1500, .4 * k, .25);      // dentum dan remuk
+  for (const [f, d] of [[311, .9], [523, .6], [787, .7], [1240, .4]]) note('triangle', f * rnd(.95, 1.05), f * .97, .085 * k, d, rnd(.04));      // logam
+  for (let i = 0; i < 16; i++) { const f = rnd(2600, 7800); note('sine', f, f * .98, rnd(.015, .05), rnd(.06, .22), .08 + Math.random() ** 2 * 1.3) }      // kaca
+  burst('bandpass', 1500, 850, .3 * k, 1.3, { q: 9, delay: .12 }); burst('bandpass', 2100, 1250, .15 * k, 1.1, { q: 12, delay: .15 });      // ban berdecit
+}
+
+// Musik lofi, diputar bergantian. Volumenya sudah diatur di berkasnya, karena iPhone nggak bisa ngatur volume dari halaman web.
+const SONGS = ['autumn', 'blue-skies', 'small-towns'], song = new Audio();
+let songNo = Math.floor(rnd(3)), music = store.get('kucing-ngebut-musik') !== 'mati';
+const cue = () => { song.src = 'musik/' + SONGS[songNo % 3] + '.mp3' };
+song.preload = 'none'; cue();
+song.addEventListener('ended', () => { songNo++; cue(); playSong() });
+function playSong() { if (music && !document.hidden) song.play().catch(() => {}); else song.pause() }
+function musicLabel() { $('music').textContent = 'Musik: ' + (music ? 'nyala' : 'mati') }
 
 // ---------------------------------------------------------------- Jalannya game
 let callT = 0;
 function call(s) { $('call').textContent = s; $('call').style.opacity = 1; callT = .9 }
 function autopilot() { const c = g.cars.filter(c => c.z < 6 && c.z > -75).sort((a, b) => b.z - a.z)[0]; if (c) g.goal = LANES[c.safe] }
+function nosHud() { const full = g.nos >= 1 && !g.boost; $('nos').style.setProperty('--n', Math.round(g.nos * 100) + '%'); $('nos').classList.toggle('ready', full || g.boost > 0); $('nos').querySelector('small').textContent = g.boost > 0 ? 'x2' : full ? 'Tekan!' : Math.round(g.nos * 100) + '%' }
+function nitro() {
+  if (g.mode !== 'play' || g.boost > 0) return;
+  if (g.nos < 1) { call('NOS belum penuh, nyalip mepet dulu'); return }
+  g.boost = RULES.nos.time; call('NOS!'); nosHud(); nosSound(); navigator.vibrate?.(60);
+}
 function step(dt) {
-  g.t += dt; g.hit = Math.max(0, g.hit - dt * 1.6);
+  g.flash = Math.max(0, g.flash - dt * 4);
+  if (g.mode === 'crash') { g.crashT -= dt; g.ring += dt * 1.5; dt *= g.crashT > 1.75 ? .16 : g.crashT > 1.45 ? .45 : 1; if (g.crashT <= 0) return over() }     // gerak lambat pas benturan
+  g.t += dt; g.hit = Math.max(0, g.hit - dt * 1.1);
+  if (g.boost > 0) { g.boost = Math.max(0, g.boost - dt); g.nos = g.boost / RULES.nos.time; nosHud(); if (!g.boost) nosEnd() }
+  g.glowN += ((g.boost > 0 ? 1 : 0) - g.glowN) * Math.min(1, dt * 8);
   const play = g.mode === 'play', drive = play || g.mode === 'menu', braking = play && (keys.has('b') || foot);
   if (g.mode === 'menu') autopilot();
   if (drive) {
-    const top = g.mode === 'menu' ? 130 : braking ? RULES.brakeTo : RULES.top(g.dist);
-    g.v += clamp(top - g.v, -(braking ? 95 : 40) * dt, 26 * dt);
+    const top = g.mode === 'menu' ? 130 : braking ? RULES.brakeTo : RULES.top(g.dist) + (g.boost > 0 ? RULES.nos.extra : 0);
+    g.v += clamp(top - g.v, -(braking ? 95 : 40) * dt, (g.boost > 0 ? 120 : 26) * dt);
     const dir = play ? keys.has('r') - keys.has('l') : 0;
     if (dir) g.goal = clamp(g.x + dir * 2.6, -5.9, 5.9); else if (play && keys.size === 0 && g.keyed) g.goal = clamp(g.x + g.vx * .12, -5.9, 5.9);
     g.keyed = !!dir;
-    const want = clamp((g.goal - g.x) * 7, -10.5, 10.5); g.vx += (want - g.vx) * Math.min(1, dt * 13); g.x = clamp(g.x + g.vx * dt, -5.9, 5.9);
-  } else if (g.mode === 'crash') { g.v = Math.max(0, g.v - 190 * dt); g.vx *= 1 - dt * 3; g.x = clamp(g.x + g.vx * dt, -6.4, 6.4); g.spin += g.spinV * dt * g.v / 120; if ((g.crashT -= dt) <= 0) over() }
+    const lat = g.boost > 0 ? 14 : 10.5, want = clamp((g.goal - g.x) * 7, -lat, lat); g.vx += (want - g.vx) * Math.min(1, dt * 13); g.x = clamp(g.x + g.vx * dt, -5.9, 5.9);
+    if (Math.abs(g.goal - g.x) > .9) { g.side = Math.sign(g.goal - g.x); g.sideT = .75 } else if ((g.sideT -= dt) <= 0) g.side = 0;      // sein mobil pemain ikut arah belok
+  } else if (g.mode === 'crash') { g.v = Math.max(0, g.v - 190 * dt); g.vx *= 1 - dt * 3; g.x = clamp(g.x + g.vx * dt, -6.4, 6.4); g.spin += g.spinV * dt * g.v / 120; g.hopV -= 14 * dt; g.hop = Math.max(0, g.hop + g.hopV * dt); if (g.hop === 0) g.hopV *= -.3; if (g.v > 15 && Math.random() < dt * 40) emitSparks(2, g.x + rnd(-.8, .8), .15, 1, 4); if (Math.random() < dt * 9) emitSmoke(1, g.x, .7, -1.6) }
   const move = g.v / 3.6 * dt, rel = (g.v - (g.mode === 'crash' ? 20 : RULES.traffic)) / 3.6 * dt;
-  g.scroll += move; if (play) g.dist += move;
+  g.scroll += move; if (play) { g.dist += move; if (g.boost > 0) g.extra = (g.extra || 0) + move * (RULES.nos.score - 1) }
+  if (play && g.extra >= 1) { g.bonus += Math.floor(g.extra); g.extra %= 1 }
+  particles(dt, move);
   if ((g.comboT -= dt) <= 0) g.combo = 0;
   if ((g.row += Math.max(0, rel)) > Math.max(25, (g.v - RULES.traffic) / 3.6 * RULES.rowTime(g.dist))) { g.row = 0; addRow(-272) }
   for (const c of g.cars) {
+    if (c.hit) { c.hit.multiplyScalar(1 - dt * 1.4); c.x = clamp(c.x + c.hit.x * dt, -8, 8); c.yaw += c.hit.y * dt; c.z += move - c.hit.z * dt; continue }
     c.z += Math.max(rel, g.mode === 'crash' ? 0 : -9);
     if (play && !c.turn && g.dist > 900 && c.z > -125 && c.z < -65 && Math.random() < dt * .12) {      // pindah jalur, pakai sein
       const to = c.lane + pick([-1, 1]);
@@ -639,60 +754,67 @@ function step(dt) {
     if (play) {
       const dx = Math.abs(c.x - g.x);
       if (dx < 1.72 && Math.abs(c.z) < (c.len + 4.4) / 2 - .15) { crash(c); break }
-      if (!c.passed && c.z > c.len / 2 + 1) { c.passed = true; if (dx < RULES.nearGap) { g.combo++; g.comboT = 4; const b = RULES.nearBonus * g.combo; g.bonus += b; call((g.combo > 1 ? `Mepet x${g.combo}! ` : 'Mepet! ') + '+' + b); whoosh(1800, .35, .35) } else whoosh(700, .12, .3) }
+      if (!c.passed && c.z > c.len / 2 + 1) { c.passed = true; if (dx < RULES.nearGap) { g.combo++; g.comboT = 4; const b = RULES.nearBonus * g.combo; g.bonus += b; const was = g.nos; if (!g.boost) { g.nos = Math.min(1, g.nos + RULES.nos.fill(g.combo)); if (g.nos > .985) g.nos = 1; if (was < 1 && g.nos === 1) readySound(); nosHud() } call((g.combo > 1 ? `Mepet x${g.combo}! ` : 'Mepet! ') + '+' + b + (was < 1 && g.nos >= 1 ? ', NOS siap!' : '')); whoosh(1800, .35, .35, c.x - g.x) } else whoosh(700, .12, .3, c.x - g.x) }
     }
   }
   g.cars = g.cars.filter(c => c.z < 26 && c.z > -330 || (freeCar(c), false));
   g.braking = braking;
 }
 function crash(c) {
-  g.mode = 'crash'; g.crashT = 1.3; g.hit = 1; g.spinV = (g.x > c.x ? -1 : 1) * 3.2; g.vx = Math.sign(g.x - c.x || 1) * 5; keys.clear(); foot = false;
-  if (c.z < 0) g.v *= .55; whoosh(420, 1.4, 1); navigator.vibrate?.(180);
+  const side = Math.sign(g.x - c.x) || 1, force = g.v / 215, ix = (g.x + c.x) / 2, iz = clamp(c.z / 2, -2.3, 2.3);
+  g.mode = 'crash'; g.crashT = 2.5; g.hit = 1; g.flash = calm ? 0 : .42; g.ring = calm ? 9 : 0; g.boost = 0; keys.clear(); foot = false; drag = null;
+  g.spinV = -side * rnd(3, 4.4); g.vx = side * (3 + force * 4); g.hopV = 1.6 + force * 2.4; g.hop = .01;
+  c.hit = new V3(-side * (2 + force * 5), side * (1.4 + force * 2.6), 20 + g.v / 3.6 * .8); if (c.z < 0) g.v *= .6;
+  explode(ix, iz, c.color); crashSound(force); navigator.vibrate?.([200, 60, 120]);
 }
 function over() {
-  g.mode = 'over'; const s = score(), rec = s > best;
+  g.mode = 'over'; g.boost = 0; const s = score(), rec = s > best;
   if (rec) { best = s; store.set('kucing-ngebut-best', best) }
   panel(rec ? 'Rekor baru!' : 'Nabrak!', `Skor lo ${s.toLocaleString('id')}, jaraknya ${(g.dist / 1000).toFixed(2).replace('.', ',')} km.` + (rec ? '' : ` Rekor lo ${best.toLocaleString('id')}.`), 'Main lagi');
 }
 function panel(title, msg, btn) { $('title').textContent = title; $('msg').textContent = msg; $('go').textContent = btn; $('how').hidden = true; $('panel').hidden = false; $('hud').hidden = g.mode !== 'pause'; $('go').focus({ preventScroll: true }) }
-function start() { audio(); au?.c.resume(); if (g.mode !== 'pause') reset(); g.mode = 'play'; $('panel').hidden = true; $('hud').hidden = false; $('go').blur() }
+function start() { audio(); au?.c.resume(); playSong(); if (g.mode !== 'pause') reset(); g.mode = 'play'; $('panel').hidden = true; $('hud').hidden = false; $('go').blur() }
 function pause() { if (g.mode !== 'play') return; g.mode = 'pause'; keys.clear(); foot = false; drag = null; panel('Jeda', 'Skor sementara ' + score().toLocaleString('id') + '.', 'Lanjut') }
 $('go').onclick = start; $('pause').onclick = pause;
-$('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); $('sound').blur() };
+$('sound').onclick = () => { sound = !sound; store.set('kucing-ngebut-suara', sound ? 'nyala' : 'mati'); $('sound').setAttribute('aria-pressed', sound); $('sound').blur() };
+$('sound').setAttribute('aria-pressed', sound); musicLabel();
+$('music').onclick = () => { music = !music; store.set('kucing-ngebut-musik', music ? 'nyala' : 'mati'); musicLabel(); playSong() };
 $('gfx').onclick = () => { gfxMode = { otomatis: 'tinggi', tinggi: 'hemat', hemat: 'otomatis' }[gfxMode]; store.set('kucing-ngebut-grafis', gfxMode); level = gfxMode === 'otomatis' ? 'sedang' : gfxMode; slow.n = slow.t = 0; $('gfx').textContent = 'Grafis: ' + gfxMode; resize() };
-addEventListener('blur', pause); document.addEventListener('visibilitychange', () => document.hidden && pause());
+addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); song.pause() } else if (au) playSong() });
 
 // ---------------------------------------------------------------- Gambar satu frame
-$('gauge').innerHTML = '<i></i>'.repeat(16); const bars = [...$('gauge').children], num = $('speed').firstElementChild, look = new V3();
+$('gauge').innerHTML = '<i></i>'.repeat(20); const bars = [...$('gauge').children], num = $('speed').firstElementChild, look = new V3();
 let camX = 0, sx = 0, sy = 0;
 function draw(dt) {
   const s = g.scroll, tall = innerWidth < innerHeight, fast = clamp((g.v - 90) / 125, 0, 1);
   chunks.forEach((c, i) => { c.position.z = 60 - mod(i * LEN - s, LOOP) });
-  car.position.set(g.x, 0, 0); car.rotation.y = -g.vx * .022 + g.spin;
-  body.rotation.z = g.vx * .007; body.position.y = calm ? 0 : Math.sin(g.t * 31) * .004; body.rotation.x = g.braking ? .018 : 0;
+  car.position.set(g.x, g.hop, 0); car.rotation.y = -g.vx * .022 + g.spin;
+  body.rotation.z = g.vx * .007; body.position.y = calm ? 0 : Math.sin(g.t * 31) * .004; body.rotation.x = g.braking ? .018 : -g.glowN * .022 + g.hop * .3; body.rotation.z += g.hop * .35 * Math.sign(g.spinV || 1);
+  flames.visible = g.glowN > .03 && g.mode !== 'crash'; if (flames.visible) flames.children.forEach((f, i) => { const u = g.glowN * (calm ? 1 : rnd(.75, 1.15)); f.scale.set(1, 1, i < 6 ? u : 1); f.visible = i < 6 || u > .3 });
   tail.rotation.set(calm ? 0 : Math.sin(g.t * 2.9) * .06, 0, g.vx * .05 + (calm ? 0 : Math.sin(g.t * 4.6) * .26));
   M.tail.color.setScalar(g.braking || g.mode === 'crash' ? 1.9 : 1);
-  for (const c of g.cars) { c.o.position.set(c.x, 0, c.z); c.o.rotation.y = c.turn && c.turn < 2 ? -(LANES[c.to] - c.from) * .02 * Math.sin(clamp(c.turn - .8, 0, 1.2) / 1.2 * Math.PI) : 0; c.blink.visible = c.turn > 0 && c.turn < 2 && g.t * 3 % 1 < .55 }
+  for (const c of g.cars) { c.o.position.set(c.x, 0, c.z); c.o.rotation.y = c.hit ? c.yaw : c.turn && c.turn < 2 ? -(LANES[c.to] - c.from) * .02 * Math.sin(clamp(c.turn - .8, 0, 1.2) / 1.2 * Math.PI) : 0; sein(c.blink, c.hit ? 2 : c.turn > 0 && c.turn < 2 ? Math.sign(LANES[c.to] - c.from) : 0, g.t * 2.6 % 1 < .55) }
+  sein(seinP, g.mode === 'crash' || g.mode === 'over' ? 2 : g.side, g.t * 2.6 % 1 < .55);
   lampLight.position.set(g.x + 3, 6.4, 14 - mod(-s + 0, 28) * -1 - 28 + 7);
   camX += (g.x * .86 - camX) * Math.min(1, dt * 7);
-  const sh = calm ? 0 : g.hit * .22 + fast * .006;
-  camera.fov = (tall ? 62 : 47) + fast * 7; camera.position.set(camX + rnd(-sh, sh), (tall ? 2.2 : 1.95) + rnd(-sh, sh), tall ? 8.7 : 7.9); look.set(camX * .97 + g.vx * .03, tall ? 1.2 : 1.25, -9);
+  const n = g.mode === 'crash' ? 0 : g.glowN, sh = calm ? 0 : g.hit * g.hit * .3 + fast * .006 + n * .012;
+  camera.fov = (tall ? 62 : 47) + fast * 7 + n * 15 - g.hit * 5; camera.position.set(camX + rnd(-sh, sh), (tall ? 2.2 : 1.95) + rnd(-sh, sh), tall ? 8.7 : 7.9); look.set(camX * .97 + g.vx * .03, tall ? 1.2 : 1.25, -9);
   camera.lookAt(look); camera.updateProjectionMatrix();
   const open = !$('panel').hidden, ease = Math.min(1, dt * 5); sx += ((open && !tall ? .5 : 0) - sx) * ease; sy += ((open ? tall ? .42 : .1 : 0) - sy) * ease;      // geser gambar supaya mobil nggak ketutup teks
   const shift = (c, y) => { c.projectionMatrix.elements[8] = -sx; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert() }; shift(camera, sy);
   mirror.position.copy(camera.position).y *= -1; look.y *= -1; mirror.lookAt(look); mirror.projectionMatrix.copy(camera.projectionMatrix); shift(mirror, -sy);
-  const u = road.material.uniforms; u.scroll.value = mod(s, LOOP); u.time.value = g.t % 100; u.carX.value = g.x; u.brake.value = g.braking ? .9 : 0;
+  const u = road.material.uniforms; u.scroll.value = mod(s, LOOP); u.time.value = g.t % 100; u.carX.value = g.x; u.brake.value = g.braking ? .9 : 0; u.nos.value = n;
   const r = rain.material.uniforms; r.time.value = g.t % 700; r.run.value = mod(s, 4400); r.v.value = g.v; r.cx.value = camX;
-  film.uniforms.blur.value = calm ? 0 : fast * .06; film.uniforms.time.value = g.t % 10; film.uniforms.hit.value = g.hit;
+  film.uniforms.blur.value = calm ? 0 : fast * .06 + n * .1 + g.hit * .05; film.uniforms.nos.value = n; film.uniforms.ring.value = g.ring; film.uniforms.flash.value = g.flash; film.uniforms.asp.value = innerWidth / innerHeight; film.uniforms.time.value = g.t % 10; film.uniforms.hit.value = g.hit;
   road.visible = rain.visible = false; renderer.setRenderTarget(refl); renderer.clear(); renderer.render(scene, mirror); renderer.setRenderTarget(null); road.visible = rain.visible = true;
   composer.render(dt);
-  if (!$('hud').hidden) { $('score').textContent = score().toLocaleString('id'); num.textContent = Math.round(g.v); const n = Math.round(g.v / 215 * 16); bars.forEach((b, i) => b.className = i < n ? i > 12 ? 'on max' : 'on' : ''); if (callT > 0 && (callT -= dt) <= 0) $('call').style.opacity = 0 }
-  hum();
+  if (!$('hud').hidden) { $('score').textContent = score().toLocaleString('id'); num.textContent = Math.round(g.v); const k = Math.round(g.v / 290 * 20); bars.forEach((b, i) => b.className = i < k ? i > 14 ? 'on nos' : i > 12 ? 'on max' : 'on' : ''); if (callT > 0 && (callT -= dt) <= 0) $('call').style.opacity = 0 }
+  hum(dt);
 }
 let last = 0;
 function frame(now) { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); if (g.mode !== 'pause' && g.mode !== 'over' && !g.manual) step(dt); draw(dt); if (raw < .5) watch(raw); requestAnimationFrame(frame) }
 
-g.step = step; g.draw = draw; g.autopilot = autopilot; g.score = score; g.start = start; g.info = renderer.info; window.game = g;   // kebuka di console, enak buat ngetes
+g.step = step; g.draw = draw; g.autopilot = autopilot; g.score = score; g.start = start; g.nitro = nitro; g.eng = eng; g.audio = () => au; g.song = song; g.rules = RULES; g.info = renderer.info; window.game = g;   // kebuka di console, enak buat ngetes
 reset(); g.v = 120; resize();
 $('gfx').textContent = 'Grafis: ' + gfxMode; $('go').textContent = 'Gas!'; $('go').disabled = false;
 if (best) $('msg').textContent += ` Rekor lo ${best.toLocaleString('id')}.`;
