@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Tangkap bug</title>
+<meta name="claude:search" content="Game arcade kasual di browser: geser kucing hitam putih di dalam kardus untuk menangkap bug yang jatuh, ambil ikan untuk bonus, dan hindari tetes air. Tiga nyawa, makin lama makin cepat, skor terbaik tersimpan. Gaya kartun datar berwarna oranye dan biru. Mirip game catch the falling objects.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="kucing.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--ink:#231c24;--cream:#fff3df;--red:#e8453c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#f5ae5c;color:var(--ink);font:500 17px/1.4 Fredoka,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+header{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:12px;padding:12px 16px;pointer-events:none}
+#score{font-size:44px;font-weight:600;line-height:1;margin-right:auto;font-variant-numeric:tabular-nums}
+#lives{display:flex;gap:4px}
+#lives svg{width:30px;height:30px;fill:var(--red);stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}
+#lives svg.off{fill:#d98f45;stroke-opacity:.45}
+button{font:inherit;font-weight:600;color:var(--ink);cursor:pointer;border:4px solid var(--ink);border-radius:14px;background:var(--cream);min-height:44px;touch-action:manipulation}
+button:hover{background:#fff}
+button:focus-visible{outline:4px solid #2f74ff;outline-offset:3px}
+header button{pointer-events:auto;font-size:15px;padding:4px 12px}
+#sound[aria-pressed=false]{text-decoration:line-through;background:#e2b98a}
+#panel{position:fixed;left:50%;top:max(76px,10vh);transform:translateX(-50%);width:min(400px,calc(100% - 32px));background:var(--cream);border:5px solid var(--ink);border-radius:26px;padding:20px 22px 22px;box-shadow:0 8px 0 #231c2433}
+h1{margin:0;font-size:38px;line-height:1.05;font-weight:600}
+#panel p{margin:8px 0 14px}
+ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px}
+li{display:flex;align-items:center;gap:12px}
+li canvas{width:46px;height:46px;flex:none}
+#go{width:100%;font-size:21px;min-height:56px;background:var(--red);color:#fff}
+#go:hover{background:#cf352d}
+@media(max-width:420px){header{gap:8px;padding:12px}#lives svg{width:26px;height:26px}}
+@media(max-height:620px){#panel{top:64px;padding:12px 16px}h1{font-size:28px}#panel p{margin:4px 0 8px}li canvas{width:34px;height:34px}#go{min-height:46px}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Arena game tangkap bug"></canvas>
+<header>
+  <div id="score" aria-label="Skor">0</div>
+  <div id="lives" role="img" aria-label="3 nyawa"></div>
+  <button id="sound" type="button" aria-pressed="true">Suara</button>
+  <button id="pause" type="button" hidden>Jeda</button>
+</header>
+<main id="panel">
+  <h1 id="title">Tangkap bug</h1>
+  <p id="msg">Geser jari, mouse, atau tombol panah kiri dan kanan.</p>
+  <ul id="rules">
+    <li><canvas data-kind="bug"></canvas>Tangkap. Kalau lolos, nyawa berkurang.</li>
+    <li><canvas data-kind="fish"></canvas>Bonus 3 poin.</li>
+    <li><canvas data-kind="drop"></canvas>Hindari. Kucing benci air.</li>
+  </ul>
+  <button id="go" type="button">Main</button>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const INK = '#231c24', TAU = Math.PI * 2;
+const stage = $('stage'), ctx = stage.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Aturan main: ubah angka di sini buat ngatur kesulitan ----------
+const RULES = {
+  lives: 3,
+  points: { bug: 1, fish: 3 },
+  speed: score => Math.min(210 + score * 4, 470),        // kecepatan jatuh
+  gap: score => Math.max(1.05 - score * 0.011, 0.48),    // jeda antar benda (detik)
+  pick: r => r < 0.64 ? 'bug' : r < 0.78 ? 'fish' : 'drop',
+};
+const CAT = { w: 150, h: 167 };
+
+// ---------- Keadaan game ----------
+const g = { mode: 'menu', score: 0, lives: RULES.lives, x: 0, goal: 0, items: [], pops: [], next: 0, lastX: 0, bounce: 0, hurt: 0, t: 0 };
+window.game = g;   // kebuka di console, enak buat ngetes
+let best = 0;
+try { best = +localStorage.getItem('tangkap-bug-best') || 0 } catch {}
+
+// ---------- Ukuran layar: tinggi logis 720, area main maksimal 620 ----------
+let W = 0, H = 0, S = 1, half = 0, floor = 0, sprite = null, room = null;
+const cat = new Image();
+cat.onload = () => { resize() };
+cat.src = 'kucing.svg';
+function resize() {
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+  S = Math.min(h / 720, w / 380); W = w / S; H = h / S;
+  stage.width = w * d; stage.height = h * d;
+  half = Math.min(W, 620) / 2 - CAT.w / 2 + 14;
+  floor = H - 34;
+  const k = S * d;
+  ctx.setTransform(k, 0, 0, k, stage.width / 2, 0);      // x = 0 di tengah layar
+  room = layer(W, H, k, c => { c.translate(W / 2, 0); drawRoom(c) });
+  if (cat.naturalWidth) sprite = layer(CAT.w, CAT.h, k, c => c.drawImage(cat, 0, 0, CAT.w, CAT.h));
+  g.x = clamp(g.x); g.goal = clamp(g.goal);
+}
+function layer(w, h, k, draw) {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+  const x = c.getContext('2d'); x.scale(k, k); draw(x);
+  return c;
+}
+const clamp = x => Math.max(-half, Math.min(half, x));
+
+// ---------- Gambar ----------
+function shape(c, fill, draw, line = 4) {
+  c.beginPath(); draw(c); c.fillStyle = fill; c.fill();
+  if (line) { c.strokeStyle = INK; c.lineWidth = line; c.stroke() }
+}
+function drawItem(c, kind) {   // semua benda digambar di sekitar (0,0), radius kira-kira 24
+  c.lineJoin = c.lineCap = 'round';
+  if (kind === 'bug') {
+    c.strokeStyle = INK; c.lineWidth = 4; c.beginPath();
+    for (const s of [-1, 1]) {
+      for (const y of [-5, 5, 14]) { c.moveTo(s * 12, y); c.lineTo(s * 24, y + (y - 5) * .5) }
+      c.moveTo(s * 4, -17); c.quadraticCurveTo(s * 6, -26, s * 13, -26);
+    }
+    c.stroke();
+    shape(c, INK, c => c.arc(0, -13, 9, 0, TAU));
+    shape(c, '#e8453c', c => c.ellipse(0, 5, 16, 18, 0, 0, TAU));
+    c.fillStyle = INK;
+    for (const [x, y] of [[-8, 0], [8, 0], [-7, 12], [7, 12]]) { c.beginPath(); c.arc(x, y, 3, 0, TAU); c.fill() }
+    c.lineWidth = 3; c.beginPath(); c.moveTo(0, -12); c.lineTo(0, 22); c.stroke();
+    c.fillStyle = '#fff'; for (const x of [-4, 4]) { c.beginPath(); c.arc(x, -16, 2.4, 0, TAU); c.fill() }
+  } else if (kind === 'fish') {
+    shape(c, '#3fa7b8', c => { c.moveTo(10, 0); c.lineTo(26, -13); c.quadraticCurveTo(20, 0, 26, 13); c.closePath() });
+    shape(c, '#8fdce6', c => { c.moveTo(-25, 0); c.quadraticCurveTo(-6, -24, 15, 0); c.quadraticCurveTo(-6, 24, -25, 0) });
+    c.lineWidth = 3; c.beginPath(); c.moveTo(-7, -8); c.quadraticCurveTo(-1, 0, -7, 8); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.arc(-14, -2, 2.8, 0, TAU); c.fill();
+  } else {
+    shape(c, '#2f74ff', c => { c.moveTo(0, -26); c.bezierCurveTo(7, -12, 18, -2, 18, 8); c.arc(0, 8, 18, 0, Math.PI); c.bezierCurveTo(-18, -2, -7, -12, 0, -26) });
+    c.strokeStyle = '#bcd3ff'; c.lineWidth = 4; c.beginPath(); c.arc(0, 8, 10, Math.PI * .55, Math.PI * .95); c.stroke();
+  }
+}
+function drawRoom(c) {
+  const L = -W / 2, box = (x, y, w, h, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill() };
+  box(L, 0, W, H, '#f5ae5c');
+  // jendela sore
+  const y = H * .2, h = H * .36;
+  box(-118, y - 12, 236, h + 24, '#e2954a', 10); box(-104, y, 208, h, '#ffd08a', 4);
+  c.save(); c.beginPath(); c.rect(-104, y, 208, h); c.clip();
+  c.fillStyle = '#ffe3b0'; c.beginPath(); c.arc(42, y + h * .42, 40, 0, TAU); c.fill();
+  c.fillStyle = '#f2b268'; c.beginPath(); c.moveTo(-110, y + h); c.lineTo(-110, y + h * .75);
+  c.quadraticCurveTo(-50, y + h * .5, 10, y + h * .78); c.quadraticCurveTo(60, y + h * .62, 110, y + h * .8); c.lineTo(110, y + h); c.fill();
+  c.restore();
+  box(-5, y, 10, h, '#e2954a'); box(-104, y + h * .48, 208, 10, '#e2954a'); box(-132, y + h + 8, 264, 14, '#d5853c', 5);
+  // rak buku kiri dan kanan
+  const books = ['#d9803f', '#e99a55', '#c96f3a', '#efa45f', '#b9785a', '#dd8a48'];
+  for (const s of [-1, 1]) for (const [row, sy] of [.3, .5, .7].entries()) {
+    const x0 = s < 0 ? L - 10 : 172, w = W / 2 - 162;
+    if (w < 50) continue;
+    for (let x = x0 + 10, i = row * 2 + (s > 0 ? 3 : 0); x < x0 + w - 24; i++) {
+      const bw = 13 + (i * 7) % 9, bh = 50 + (i * 13) % 26;
+      if (i % 6 !== 5) box(x, H * sy - bh, bw, bh, books[i % 6], 2);
+      x += bw + 2;
+    }
+    box(x0, H * sy, w, 12, '#d5853c', 4);
+  }
+  // lantai dan karpet
+  box(L, H - 84, W, 84, '#c9733b'); box(L, H - 94, W, 12, '#ffe0b3');
+  c.fillStyle = '#e8925a'; c.beginPath(); c.ellipse(0, H - 30, Math.min(W * .47, 330), 24, 0, 0, TAU); c.fill();
+}
+function drawCat() {
+  const b = calm ? 0 : Math.max(0, g.bounce), sq = Math.sin(b * Math.PI) * .1;
+  ctx.fillStyle = '#231c2433'; ctx.beginPath(); ctx.ellipse(g.x, floor, CAT.w * .4, 9, 0, 0, TAU); ctx.fill();
+  if (!sprite) return;
+  ctx.save(); ctx.translate(g.x, floor + 3);
+  if (g.hurt > 0 && !calm) { ctx.rotate(Math.sin(g.hurt * 40) * .06); }
+  if (g.hurt > 0 && Math.floor(g.hurt * 12) % 2) ctx.globalAlpha = .45;
+  ctx.scale(1 + sq, 1 - sq);
+  ctx.drawImage(sprite, -CAT.w / 2, -CAT.h, CAT.w, CAT.h);
+  ctx.restore();
+}
+function render() {
+  if (room) ctx.drawImage(room, -W / 2, 0, W, H);
+  for (const i of g.items) { ctx.save(); ctx.translate(i.x, i.y); ctx.scale(1.15, 1.15); if (!calm && i.kind !== 'drop') ctx.rotate(Math.sin(i.y / 40 + i.x) * .25); drawItem(ctx, i.kind); ctx.restore() }
+  drawCat();
+  ctx.font = '600 30px Fredoka,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  for (const p of g.pops) {
+    ctx.globalAlpha = Math.min(1, p.life * 2.5);
+    ctx.lineWidth = 7; ctx.strokeStyle = INK; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.bad ? '#ff9d8f' : '#fff3df'; ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Suara ----------
+let audio = null, sound = true;
+function beep(from, to, time = .12, type = 'triangle') {
+  if (!sound || !audio) return;
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time);
+  v.gain.setValueAtTime(.14, t); v.gain.exponentialRampToValueAtTime(.001, t + time);
+  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + time);
+}
+
+// ---------- Jalannya game ----------
+const keys = new Set();
+const pop = (text, x, y, bad) => g.pops.push({ text, x: Math.max(-W / 2 + 50, Math.min(W / 2 - 50, x)), y, bad, life: .9 });
+function hud() {
+  $('score').textContent = g.score;
+  $('lives').setAttribute('aria-label', g.lives + ' nyawa');
+  $('lives').innerHTML = Array.from({ length: RULES.lives }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < g.lives ? '' : 'off'}"><path d="M12 21C4 15 2 11.500 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 3.500-2 7-10 13Z"/></svg>`).join('');
+}
+function spawn() {
+  const kind = g.t < 3 ? 'bug' : RULES.pick(Math.random());
+  let x, tries = 0;
+  do x = (Math.random() * 2 - 1) * half; while (kind === 'drop' && Math.abs(x - g.lastX) < 120 && tries++ < 20);
+  g.lastX = x; g.items.push({ kind, x, y: -30 });
+}
+function lose(text, x, y) {
+  g.lives--; g.hurt = .8; pop(text, x, y, true); beep(260, 90, .28, 'sawtooth'); hud();
+  if (g.lives <= 0) end();
+}
+function update(dt) {
+  g.t += dt; g.hurt -= dt; g.bounce -= dt * 4;
+  const dir = keys.has('right') - keys.has('left');
+  if (dir) g.goal = g.x = clamp(g.x + dir * 640 * dt); else g.x += (g.goal - g.x) * Math.min(1, dt * 22);
+  if ((g.next -= dt) <= 0) { spawn(); g.next = RULES.gap(g.score) }
+  const v = RULES.speed(g.score), top = floor - CAT.h * .8, low = floor - CAT.h * .2;
+  g.items = g.items.filter(i => {
+    if (g.mode !== 'play') return true;
+    i.y += v * dt;
+    const reach = i.kind === 'drop' ? 50 : 76;           // air sedikit lebih dimaafkan
+    if (i.y > top && i.y < low && Math.abs(i.x - g.x) < reach) {
+      if (i.kind === 'drop') lose('Basah!', i.x, top - 10);
+      else { const n = RULES.points[i.kind]; g.score += n; g.bounce = 1; pop('+' + n, i.x, top - 10); beep(n > 1 ? 660 : 480, n > 1 ? 1320 : 800); hud() }
+      return false;
+    }
+    if (i.y > floor + 10) { if (i.kind === 'bug') lose('Lolos!', i.x, floor - 20); return false }
+    return true;
+  });
+}
+function frame(now) {
+  const dt = Math.min((now - (frame.last || now)) / 1000, .034); frame.last = now;
+  if (g.mode === 'play') update(dt); else if (g.mode === 'over') g.hurt -= dt;
+  if (g.mode !== 'pause') { for (const p of g.pops) { p.life -= dt; p.y -= 50 * dt } g.pops = g.pops.filter(p => p.life > 0) }
+  render(); requestAnimationFrame(frame);
+}
+function panel(title, msg, button) {
+  $('title').textContent = title; $('msg').textContent = msg; $('go').textContent = button;
+  $('rules').hidden = g.mode !== 'menu'; $('pause').hidden = true; $('panel').hidden = false; $('go').focus({ preventScroll: true });
+}
+function start() {
+  audio ??= window.AudioContext ? new AudioContext() : null; audio?.resume();
+  if (g.mode !== 'pause') Object.assign(g, { score: 0, lives: RULES.lives, items: [], pops: [], next: .3, t: 0, hurt: 0, bounce: 0 });
+  g.mode = 'play'; $('panel').hidden = true; $('pause').hidden = false; $('go').blur(); hud();
+}
+function pause() { if (g.mode === 'play') { g.mode = 'pause'; keys.clear(); panel('Jeda', 'Skor sementara ' + g.score + '.', 'Lanjut') } }
+function end() {
+  g.mode = 'over'; keys.clear();
+  const record = g.score > best;
+  if (record) { best = g.score; try { localStorage.setItem('tangkap-bug-best', best) } catch {} }
+  panel(record ? 'Rekor baru!' : 'Game over', record ? `Skor lo ${g.score}, paling tinggi sejauh ini.` : `Skor lo ${g.score}. Rekor lo ${best}.`, 'Main lagi');
+}
+
+// ---------- Kontrol ----------
+const KEY = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
+addEventListener('keydown', e => {
+  if (KEY[e.key]) { keys.add(KEY[e.key]); e.preventDefault() }
+  else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat) g.mode === 'pause' ? start() : pause();
+});
+addEventListener('keyup', e => keys.delete(KEY[e.key]));
+let touchX = null;
+stage.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { touchX = e.clientX; stage.setPointerCapture(e.pointerId) } });
+stage.addEventListener('pointermove', e => {
+  if (g.mode !== 'play') return;
+  if (e.pointerType === 'mouse') g.goal = clamp((e.clientX - innerWidth / 2) / S);
+  else if (touchX !== null) { g.goal = clamp(g.goal + (e.clientX - touchX) / S * 1.3); touchX = e.clientX }
+});
+for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, () => touchX = null);
+$('go').onclick = start; $('pause').onclick = pause;
+$('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); $('sound').blur() };
+addEventListener('blur', pause);
+document.addEventListener('visibilitychange', () => document.hidden && pause());
+addEventListener('resize', resize);
+
+for (const c of document.querySelectorAll('li canvas')) { c.width = c.height = 138; const x = c.getContext('2d'); x.translate(69, 69); x.scale(2.3, 2.3); drawItem(x, c.dataset.kind) }
+if (best) $('msg').textContent += ` Rekor lo ${best}.`;
+resize(); hud(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

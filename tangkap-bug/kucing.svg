@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1000" width="900" height="1000">
+  <defs>
+    <path id="head" d="M205 250C190 170 185 100 200 45C265 70 320 110 355 150C415 134 485 134 545 150C580 110 635 70 700 45C715 100 710 170 695 250C745 310 765 385 745 460C715 580 590 640 450 640C310 640 185 580 155 460C135 385 155 310 205 250Z"/>
+    <clipPath id="h"><use href="#head"/></clipPath>
+  </defs>
+  <g stroke="#231c24" stroke-width="22" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ekor -->
+    <path d="M720 760C800 700 830 600 800 500C785 445 850 425 868 480C905 610 870 730 780 800Z" fill="#37323f"/>
+    <path d="M797 497C785 445 850 425 868 480C874 502 877 524 878 545C850 560 825 556 807 545C806 529 803 513 797 497Z" fill="#fffaf0"/>
+    <!-- badan dan bagian dalam kardus -->
+    <path d="M90 700H810V760H90Z" fill="#9c6a3a"/>
+    <path d="M235 740C235 610 300 560 450 560C600 560 665 610 665 740Z" fill="#37323f"/>
+    <path d="M360 740C360 650 390 600 450 600C510 600 540 650 540 740Z" fill="#fffaf0" stroke="none"/>
+    <!-- kepala -->
+    <use href="#head" fill="#37323f"/>
+    <g clip-path="url(#h)" stroke="none">
+      <path d="M232 100C275 122 305 148 322 172L238 232C228 190 226 140 232 100ZM668 100C625 122 595 148 578 172L662 232C672 190 674 140 668 100Z" fill="#f0a3a0"/>
+      <path d="M450 215C478 300 500 370 560 410C660 450 650 660 450 660C250 660 240 450 340 410C400 370 422 300 450 215Z" fill="#fffaf0"/>
+    </g>
+    <use href="#head" fill="none"/>
+    <!-- mata -->
+    <circle cx="308" cy="385" r="66" fill="#9be15d"/><circle cx="592" cy="385" r="66" fill="#9be15d"/>
+    <g stroke="none" fill="#231c24"><ellipse cx="314" cy="378" rx="33" ry="46"/><ellipse cx="586" cy="378" rx="33" ry="46"/></g>
+    <g stroke="none" fill="#fff"><circle cx="328" cy="358" r="14"/><circle cx="600" cy="358" r="14"/></g>
+    <!-- hidung, mulut terbuka senang -->
+    <path d="M405 505Q450 545 495 505Q490 590 450 592Q410 590 405 505Z" fill="#e8636b" stroke-width="16"/>
+    <path d="M420 455Q450 442 480 455Q472 484 450 494Q428 484 420 455Z" fill="#f08a92" stroke-width="14"/>
+    <path d="M370 505Q400 522 405 505M530 505Q500 522 495 505" fill="none" stroke-width="16"/>
+    <path d="M215 470L95 445M215 510L90 525M685 470L805 445M685 510L810 525" fill="none" stroke="#fffaf0" stroke-width="10"/>
+    <!-- kardus -->
+    <path d="M85 745H815L775 975H125Z" fill="#dba868"/>
+    <path d="M85 745L20 830L128 850L150 745Z" fill="#c48d4f"/><path d="M815 745L880 830L772 850L750 745Z" fill="#c48d4f"/>
+    <g stroke="none"><path d="M405 756H495V964H405Z" fill="#efcf9c"/><path d="M560 860h120v16h-120zM560 890h80v16h-80z" fill="#a8713a"/></g>
+    <!-- tangan -->
+    <path d="M225 745C215 690 345 690 335 745C340 815 220 815 225 745Z" fill="#fffaf0"/><path d="M565 745C555 690 685 690 675 745C680 815 560 815 565 745Z" fill="#fffaf0"/>
+    <path d="M262 765V788M298 765V788M602 765V788M638 765V788" fill="none" stroke-width="13"/>
+  </g>
+</svg>
