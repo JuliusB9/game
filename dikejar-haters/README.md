@@ -1,5 +1,7 @@
 # Dikejar Haters
 
+**[Main langsung di browser](https://juliusb9.github.io/game/dikejar-haters/)**, di laptop atau HP. Nggak perlu install apa-apa.
+
 Game lari 3D di Jakarta. Lo dikejar segerombolan haters lewat kampung, Sudirman, dan Kota Tua. Pagi, siang, sore, dan malamnya muter terus selama lo lari.
 
 Haters cuma ngomel dan ngelempar sandal. Kalau lo ketangkep, lo dikepung dan harus dengerin komentar mereka.
