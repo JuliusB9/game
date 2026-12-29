@@ -8,6 +8,17 @@ Game balap 3D di browser. Lo nyetir Catvento, mobil sport hitam berkuping dan be
 - Makin jauh makin kencang dan makin ramai, tapi selalu ada jalan: dari celah mana pun lo lewat, baris mobil berikutnya punya celah di jalur yang sama atau sebelahnya.
 - Perhatiin lampu sein mobil lain: kiri berarti dia mau pindah ke kiri, kanan berarti ke kanan.
 
+## Skill
+
+Kardus neon berkuping kucing muncul sesekali di jalan. Tabrak buat ngambil, efeknya langsung aktif.
+
+| Skill | Warna | Efek |
+| --- | --- | --- |
+| Lompat kucing | Kuning, bentuknya papan | Lompat ngelewatin mobil. +100 per mobil dan ngisi NOS |
+| Kucing cair | Hijau toska | Mobil jadi ramping 5 detik, bisa nyelip di antara dua mobil |
+| Mode oyen | Oranye | Kebal 5 detik, mobil yang ditabrak mental. +75 per mobil |
+| Sembilan nyawa | Pink | Nahan satu tabrakan, kesimpan sampai kepake. Nggak muncul lagi selama masih punya |
+
 ## Kontrol
 
 | Aksi | HP | Laptop |
@@ -25,7 +36,7 @@ Kalau berat, ganti **Grafis** di menu ke `hemat`. Mode `otomatis` nurunin kualit
 
 ## Ngatur kesulitan
 
-Semua angkanya ada di bagian `RULES` di `index.html`: kecepatan, jarak antar mobil, bonus, dan NOS.
+Semua angkanya ada di bagian `RULES` di `index.html`: kecepatan, jarak antar mobil, bonus, NOS, dan skill.
 
 ## Aturan
 

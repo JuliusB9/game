@@ -26,6 +26,7 @@ body{margin:0;overflow:hidden;background:#120d1f;color:var(--ink);font:500 17px/
 #gauge{display:flex;gap:3px;margin-top:8px}
 #gauge i{width:6px;height:14px;background:#fff4;border-radius:1px}
 #gauge i.on{background:var(--hot)}#gauge i.on.max{background:#ff3527}
+#perk{position:absolute;left:18px;top:66px;display:flex;gap:8px}#perk i{width:50px;height:50px;border-radius:50%;padding:4px;background:conic-gradient(var(--c) var(--p,100%),#1b1430cc 0)}#perk canvas{display:block;width:42px;height:42px;border-radius:50%;background:#150f26}
 #call{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:36px;font-style:italic;font-weight:700;color:#ffd23f;opacity:0;transition:opacity .25s}
 nav{position:absolute;right:14px;top:14px;display:flex;gap:8px}
 button{font:inherit;font-weight:700;color:#fff;cursor:pointer;min-height:44px;border:0;border-radius:8px;background:#1b1430cc;padding:8px 14px;pointer-events:auto;touch-action:manipulation}
@@ -60,6 +61,7 @@ h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;fo
 <canvas id="view" aria-label="Arena balap"></canvas>
 <div id="hud" hidden>
   <div id="score">0</div>
+  <div id="perk"><i id="pLife" role="img" aria-label="Sembilan nyawa siap" hidden></i><i id="pTime" role="img" aria-label="Skill aktif" hidden></i></div>
   <div id="call" aria-live="polite"></div>
   <div id="speed"><b>0</b> <span>km/h</span><div id="gauge"></div></div>
   <nav><span id="mark">Game by <b>JuliusB9</b></span><button id="sound" type="button" aria-pressed="true">Suara</button><button id="pause" type="button">Jeda</button></nav>
@@ -69,7 +71,7 @@ h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;fo
 <main id="panel">
   <h1 id="title">Kucing ngebut</h1>
   <p id="msg">Salip mobil di depan dan jangan sampai nabrak. Makin mepet nyalipnya, makin gede bonusnya.</p>
-  <p id="how">Geser jari ke kiri dan kanan, atau pakai tombol panah. Nyalip mepet ngisi NOS. Kalau udah penuh, tekan NOS atau panah atas buat ngebut dengan skor jarak dobel.</p>
+  <p id="how">Geser jari ke kiri dan kanan, atau pakai tombol panah. Nyalip mepet ngisi NOS. Kalau udah penuh, tekan NOS atau panah atas buat ngebut dengan skor jarak dobel. Kardus neon isinya skill.</p>
   <div><button id="go" type="button" disabled>Memuat...</button><button id="music" type="button">Musik: nyala</button><button id="gfx" type="button">Grafis: otomatis</button></div>
   <p id="credit">Musik: <a href="https://opengameart.org/users/holizna" target="_blank" rel="noopener">HoliznaCC0</a>. Suara mesin: <a href="https://opengameart.org/content/generic-flat-6-engine-sound" target="_blank" rel="noopener">DerMeehdrescher</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.id" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
 </main>
@@ -154,7 +156,8 @@ const RULES = {
   rowGap: m => 32 + Math.min(12, m * .006),                // jarak antar baris mobil (meter), sengaja nggak ikut kecepatan sesaat
   rowSize: m => { const r = Math.random(), d = Math.min(1, m / 2500); return r < .5 - d * .3 ? 1 : r < .95 - d * .3 ? 2 : 3 },
   nearGap: 2.8, nearBonus: 50,
-  nos: { fill: combo => Math.min(.4, .25 + combo * .04), time: 4, extra: 75, score: 2, refill: .5 },   // NOS cuma bisa dipakai kalau meterannya penuh. refill = tambahan detik tiap nyalip mepet pas NOS nyala
+  nos: { fill: combo => Math.min(.4, .25 + combo * .04), time: 4, extra: 75, score: 2, refill: .5 },
+  skill: { pause: () => rnd(6, 10), odds: { jump: 4, liquid: 3, oyen: 2, life: 1.4 }, oyen: 5, liquid: 5, air: 1.15, jumpBonus: 100, bumpBonus: 75 },      // pause = jeda antar kardus (detik)   // NOS cuma bisa dipakai kalau meterannya penuh. refill = tambahan detik tiap nyalip mepet pas NOS nyala
 };
 
 // ---------------------------------------------------------------- Renderer
@@ -489,6 +492,37 @@ const flames = new THREE.Group(); flames.visible = false; body.add(flames);
   for (const x of [-.72, .72]) { cone(.13, 1.9, '#2f8bff', 3.2, x); cone(.085, 1.15, '#8fe6ff', 6, x); cone(.05, .5, '#ffffff', 9, x) }
   const h = new Kit(); for (const x of [-.72, .72]) h.plane('halo', 1.9, 1.5, '#39b4ff', x, .3, 2.7, 0, null, 1.3); flames.add(h.build());
 }
+// Kardus skill dan papan lompat
+const SKILL = { life: ['#ff5fa8', 'Sembilan nyawa siap!'], oyen: ['#ff8a1e', 'Mode oyen! Tabrak aja'], liquid: ['#35ffd0', 'Kucing cair! Selip aja'], jump: ['#ffe14a', 'Lompat!'] };
+function skillIcon(c, kind) {                             // gambar 100 x 100
+  const col = SKILL[kind][0], ears = (x, y, w, h) => { for (const m of [-1, 1]) { c.beginPath(); c.moveTo(x + m * w, y + h); c.lineTo(x + m * w * .92, y - h * .7); c.lineTo(x + m * w * .22, y + h * .1); c.fill() } };
+  const dot = (x, y, rx, ry = rx) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill() }, ink = '#150f26'; c.fillStyle = c.strokeStyle = col; c.lineCap = c.lineJoin = 'round';
+  if (kind === 'life') { dot(50, 57, 37, 32); ears(50, 32, 36, 21); c.fillStyle = ink; c.font = '700 58px Kanit,"Arial Black",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('9', 50, 61) }
+  if (kind === 'oyen') { dot(50, 56, 36, 31); ears(50, 32, 35, 20); c.strokeStyle = c.fillStyle = ink; c.lineWidth = 6; for (const [a, b, d, e] of [[26, 44, 42, 52], [74, 44, 58, 52], [50, 28, 50, 38], [16, 60, 25, 61], [84, 60, 75, 61]]) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke() } dot(36, 57, 5); dot(64, 57, 5); c.beginPath(); c.moveTo(38, 74); c.lineTo(44, 69); c.lineTo(50, 74); c.lineTo(56, 69); c.lineTo(62, 74); c.lineWidth = 5; c.stroke() }
+  if (kind === 'liquid') { c.beginPath(); c.moveTo(26, 30); c.lineTo(74, 30); c.bezierCurveTo(78, 60, 70, 66, 88, 78); c.bezierCurveTo(94, 90, 78, 92, 50, 92); c.bezierCurveTo(22, 92, 6, 90, 12, 78); c.bezierCurveTo(30, 66, 22, 60, 26, 30); c.fill(); ears(50, 26, 24, 16); c.fillStyle = ink; dot(40, 46, 4, 6); dot(60, 46, 4, 6); dot(50, 57, 4, 3) }
+  if (kind === 'jump') { c.lineWidth = 11; for (const y of [88, 68]) { c.beginPath(); c.moveTo(22, y); c.lineTo(50, y - 22); c.lineTo(78, y); c.stroke() } dot(50, 33, 11, 9); dot(33, 24, 5, 7); dot(43, 13, 5, 7); dot(57, 13, 5, 7); dot(67, 24, 5, 7) }
+}
+const items = {};
+for (const kind of ['life', 'oyen', 'liquid']) {
+  const col = SKILL[kind][0], o = new THREE.Group(), box = new THREE.Group(), face = glow => canvasTex(256, 256, c => {
+    if (!glow) { c.fillStyle = '#a8713f'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(60,30,10,${rnd(.12)})`; c.fillRect(0, rnd(256), 256, 1.5) } c.fillStyle = '#c99a63'; c.fillRect(108, 0, 40, 256) } else { c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256) }
+    c.fillStyle = glow ? '#0a0712' : '#150f26'; c.beginPath(); c.arc(128, 128, 104, 0, 7); c.fill(); c.translate(48, 46); c.scale(1.6, 1.6); skillIcon(c, kind) }, { clamp: true });
+  box.add(new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 1.35), new THREE.MeshStandardMaterial({ map: face(false), emissiveMap: face(true), emissive: 0xffffff, emissiveIntensity: 1.5, roughness: .8 })));
+  const k = new Kit(), w = .69; for (const a of [-w, w]) for (const b of [-w, w]) { k.box('glow', .05, 1.43, .05, col, a, 0, b, 2.2); k.box('glow', 1.43, .05, .05, col, 0, a, b, 2.2); k.box('glow', .05, .05, 1.43, col, a, b, 0, 2.2) }
+  for (const m of [-1, 1]) { k.add('paint', new THREE.ConeGeometry(.27, .46, 4), '#a8713f', m * .42, .9, 0, 0, Math.PI / 4, 0); k.add('glow', new THREE.ConeGeometry(.13, .24, 4), col, m * .42, .85, .13, 0, Math.PI / 4, 0, 1.6) }
+  box.add(k.build()); const h = new Kit(); h.plane('halo', 4.6, 4.6, col, 0, 1.35, -.2, 0, null, .55); h.plane('halo', 3.6, 3.6, col, 0, .05, 0, 0, null, .8, -Math.PI / 2);
+  o.add(box, h.build()); o.visible = false; o.box = box; scene.add(o); items[kind] = o;
+}
+{
+  const o = items.jump = new THREE.Group(), col = SKILL.jump[0], len = 3.4, up = .85, a = Math.atan2(up, len), k = new Kit();
+  const top = canvasTex(256, 320, c => { c.fillStyle = '#1a1230'; c.fillRect(0, 0, 256, 320); c.strokeStyle = col; c.lineWidth = 20; c.lineJoin = 'round'; for (const y of [306, 250, 194]) { c.beginPath(); c.moveTo(34, y); c.lineTo(128, y - 48); c.lineTo(222, y); c.stroke() } c.fillStyle = col; for (const [x, y, rx, ry] of [[128, 86, 32, 25], [82, 58, 13, 19], [110, 30, 13, 19], [146, 30, 13, 19], [174, 58, 13, 19]]) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill() } }, { clamp: true });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, Math.hypot(len, up)), new THREE.MeshBasicMaterial({ map: top, side: THREE.DoubleSide })); m.material.color.setScalar(1.7); m.rotation.x = -Math.PI / 2 + a; m.position.y = .14 + up / 2; o.add(m);
+  for (const x of [-1.38, 1.38]) { k.box('glow', .07, .07, Math.hypot(len, up), col, x, .14 + up / 2, 0, 2.4, a); k.box('glow', .06, up, .06, col, x, .1 + up / 2, -len / 2, 1.6) } k.box('glow', 2.8, .07, .07, col, 0, .14 + up, -len / 2, 2.4);
+  k.plane('halo', 6, 5, col, 0, .8, -1, 0, null, .45); k.plane('halo', 5, 6, col, 0, .05, 0, 0, null, .7, -Math.PI / 2); o.add(k.build()); o.visible = false; scene.add(o);
+}
+const aura = new THREE.Mesh(new THREE.TorusGeometry(1, .014, 6, 64), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); aura.rotation.x = -Math.PI / 2; aura.scale.set(1.42, 2.85, 1); aura.visible = false; scene.add(aura);
+M.gloss.emissive.set(0xff6a14); M.gloss.emissiveIntensity = 0;
+
 // Tabrakan: percikan api, serpihan, asap, kilat
 const boom = new THREE.PointLight(0xffa040, 0, 30, 1.6); scene.add(boom);
 const SP = 170, spark = Array.from({ length: SP }, () => ({ life: 0, p: new V3(), v: new V3() })), sparkGeo = new THREE.BufferGeometry();
@@ -652,10 +686,10 @@ sky.renderOrder = -2; scene.add(sky);
 // ---------------------------------------------------------------- Jalan basah: aspal, garis, genangan, pantulan
 const refl = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const road = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 420).rotateX(-Math.PI / 2).translate(0, 0, -190), new THREE.ShaderMaterial({
-  uniforms: { refl: { value: refl.texture }, noise: { value: noiseMap }, res: { value: new THREE.Vector2() }, fogC: { value: FOG }, dens: { value: .0078 }, scroll: { value: 0 }, time: { value: 0 }, carX: { value: 0 }, pose: { value: new THREE.Vector3(1, 0, 0) }, brake: { value: 0 }, nos: { value: 0 }, asp: { value: asphalt }, hi: { value: 1 } },
+  uniforms: { refl: { value: refl.texture }, noise: { value: noiseMap }, res: { value: new THREE.Vector2() }, fogC: { value: FOG }, dens: { value: .0078 }, scroll: { value: 0 }, time: { value: 0 }, carX: { value: 0 }, pose: { value: new THREE.Vector3(1, 0, 0) }, thin: { value: 1 }, brake: { value: 0 }, nos: { value: 0 }, asp: { value: asphalt }, hi: { value: 1 } },
   vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader: `
-uniform sampler2D refl,noise,asp;uniform float hi;uniform vec2 res;uniform vec3 fogC,pose;uniform float dens,scroll,time,carX,brake,nos;varying vec3 w;
+uniform sampler2D refl,noise,asp;uniform float hi;uniform vec2 res;uniform vec3 fogC,pose;uniform float thin,dens,scroll,time,carX,brake,nos;varying vec3 w;
 float band(float v,float c,float h){float a=fwidth(v);return smoothstep(h+a,h-a*.2,abs(v-c));}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec2 ripple(vec2 g,float s,float sp){                                  // cincin riak: satu tetes per kotak, waktunya acak
@@ -689,7 +723,7 @@ void main(){
   float gl=mix(26.,240.,puddle); vec3 A=normalize(vec3(8.2-w.x,7.5,lz)),B=normalize(vec3(-8.2-w.x,7.5,lz));      // kilau lampu di butiran aspal
   col+=vec3(1.,.68,.38)*(shine(A,N,V,gl)*exp(-pow(8.2-w.x,2.)*.012)+shine(B,N,V,gl)*exp(-pow(8.2+w.x,2.)*.012))*exp(-lz*lz*.012)*mix(.10,.05,puddle);
   col+=mix(vec3(1.,.36,.06)*(.5+brake),vec3(.3,.8,1.)*2.4,nos)*shine(normalize(vec3(carX-w.x,.6,2.3-w.z)),N,V,gl)*tail*.12;
-  float sh=smoothstep(1.35+pose.z,.75,abs(cl.x))*smoothstep(2.9+pose.z,1.9,abs(cl.y))*(1.-min(pose.z,.8)*.6); col*=1.-.9*sh;
+  float sh=smoothstep(1.35+pose.z,.75,abs(cl.x)/thin)*smoothstep(2.9+pose.z,1.9,abs(cl.y))*(1.-min(pose.z,.8)*.6); col*=1.-.9*sh;
   // pantulan
   vec2 wave=(vec2(n1.g,n3.g)-.5)*(1.-.75*puddle)+(texture2D(noise,g/3.+time*.12).gr-.5)*.12+nn*.22+rp*.9;
   vec2 uv=gl_FragCoord.xy/res; uv.y=1.-uv.y; float near=clamp(14./dist,.12,1.);
@@ -734,7 +768,7 @@ function drawTrail(k) {
   TRAILS.forEach(([dx, y, , w], t) => { let j = 0; for (let i = 0; i <= SEG; i++) {
     const u = i / SEG, d = u * TLEN * k, at = g.scroll - d; while (j < path.length - 2 && path[j + 1][0] > at) j++;
     const a = path[j], b = path[Math.min(j + 1, path.length - 1)], x = b[0] < a[0] ? a[1] + (b[1] - a[1]) * clamp((a[0] - at) / (a[0] - b[0]), 0, 1) : a[1], q = (t * (SEG + 1) + i) * 6, h = w * .5 * (1 - u * .55), f = k * (1 - u) ** 1.6 * Math.min(1, i / 2);
-    P.set([x + dx - h, y, 2.42 + d, x + dx + h, y, 2.42 + d], q); C.set([TC[t].r * f, TC[t].g * f, TC[t].b * f, TC[t].r * f, TC[t].g * f, TC[t].b * f], q);
+    P.set([x + dx * car.scale.x - h, y + g.air, 2.42 + d, x + dx * car.scale.x + h, y + g.air, 2.42 + d], q); C.set([TC[t].r * f, TC[t].g * f, TC[t].b * f, TC[t].r * f, TC[t].g * f, TC[t].b * f], q);
   } });
   trailGeo.attributes.position.needsUpdate = trailGeo.attributes.color.needsUpdate = true;
 }
@@ -783,10 +817,10 @@ const pool = ['sedan', 'taxi', 'van', 'sedan', 'truck', 'sedan', 'sedan', 'van',
   const k = new Kit(), len = carParts(k, type, type === 'taxi' ? '#ffb81c' : PAINTS[i % PAINTS.length]), o = k.build(); o.visible = false; scene.add(o);
   const blink = [-1, 1].map(x => seinLamp(x * (type === 'truck' ? .98 : .86), type === 'truck' ? .68 : .74, len / 2 + .06, o));      // [kiri, kanan]
   const spray = addSpray(o, .84, type === 'truck' ? 2.1 : 1.5, 0x8a3a34);
-  return { o, len, blink, spray, on: false, color: type === 'taxi' ? '#ffb81c' : type === 'truck' ? '#cfd3da' : PAINTS[i % PAINTS.length] };
+  return { o, len, blink, spray, roof: type === 'truck' ? 2.85 : type === 'van' ? 1.75 : 1.4, on: false, color: type === 'taxi' ? '#ffb81c' : type === 'truck' ? '#cfd3da' : PAINTS[i % PAINTS.length] };
 });
 
-const g = { mode: 'menu', v: 120, x: 0, goal: 0, vx: 0, scroll: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, cars: [], rows: [], safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, glowN: 0, ring: 9, flash: 0, hop: 0, hopV: 0, down: 0, sag: 0, pitch: 0, roll: 0, spinV: 0, side: 0, sideT: 0 };
+const g = { mode: 'menu', v: 120, x: 0, goal: 0, vx: 0, scroll: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, cars: [], rows: [], safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, glowN: 0, ring: 9, flash: 0, item: null, itemT: 1, life: false, oyen: 0, liquid: 0, liq: 0, safeT: 0, air: 0, airV: 0, hop: 0, hopV: 0, down: 0, sag: 0, pitch: 0, roll: 0, spinV: 0, side: 0, sideT: 0 };
 let best = +store.get('kucing-ngebut-best') || 0;
 const score = () => Math.floor(g.dist) + g.bonus;
 
@@ -806,12 +840,22 @@ function addRow(z) {
   g.rows.push(row); if (g.rows.length > 14) g.rows.shift();
   for (const l of lanes) {
     const c = pick(pool.filter(p => !p.on)); if (!c) return;
-    Object.assign(c, { on: true, lane: l, x: LANES[l], z: z + rnd(-2, 2), row, safe: g.safe, turn: 0, to: 0, passed: false, hit: null, yaw: 0 }); c.o.visible = true; row.cars.push(c); g.cars.push(c);
+    Object.assign(c, { on: true, lane: l, x: LANES[l], z: z + rnd(-2, 2), row, safe: g.safe, turn: 0, to: 0, passed: false, hit: null, yaw: 0, y: 0, yV: 0, tilt: 0, stay: false }); c.o.visible = true; row.cars.push(c); g.cars.push(c);
   }
+  if (g.mode === 'play' && last && !g.item && g.itemT <= 0 && !busy()) putItem(last, row, z);
 }
+// Kardus ditaruh di celah yang pasti kejangkau. Yang dibelakangnya ada mobil lebih diutamakan, jadi ada risikonya
+const busy = () => g.oyen > 0 || g.liquid > 0 || g.air > 0;
+function putItem(last, row, z) {
+  const open = openLanes(last), wall = open.filter(l => row.cars.some(c => c.lane === l)), target = pick(row.cars.filter(c => open.includes(c.lane) && c.roof < 2)); if (!open.length) return;
+  const list = Object.entries(RULES.skill.odds).filter(([k]) => !(k === 'life' && g.life) && !(k === 'jump' && !target));      // punya Sembilan nyawa = nggak muncul lagi
+  let n = rnd(list.reduce((a, [, w]) => a + w, 0)), kind = list[0][0]; for (const [k, w] of list) { kind = k; if ((n -= w) < 0) break }
+  if (kind === 'jump') { target.stay = true; g.item = { kind, x: LANES[target.lane], z: target.z + target.len / 2 + 10.5 } } else g.item = { kind, x: LANES[pick(wall.length ? wall : open)], z: z + RULES.rowGap(g.dist) / 2 };
+}
+const dropItem = () => { g.item = null; g.itemT = RULES.skill.pause() };
 function freeCar(c) { c.on = c.o.visible = false; sein(c.blink, 0, false) }
 function reset() {
-  g.cars.forEach(freeCar); Object.assign(g, { cars: [], rows: [], v: 95, x: LANES[1], goal: LANES[1], vx: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, ring: 9, flash: 0, hop: 0, hopV: 0, down: 0, sag: 0, pitch: 0, roll: 0, spinV: 0, side: 0, sideT: 0 });
+  g.cars.forEach(freeCar); Object.assign(g, { cars: [], rows: [], v: 95, x: LANES[1], goal: LANES[1], vx: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, ring: 9, flash: 0, item: null, itemT: 1, life: false, oyen: 0, liquid: 0, liq: 0, safeT: 0, air: 0, airV: 0, hop: 0, hopV: 0, down: 0, sag: 0, pitch: 0, roll: 0, spinV: 0, side: 0, sideT: 0 });
   clearCrash(); nosHud();
   for (let z = -95; z > -270; z -= 34) addRow(z);
 }
@@ -918,10 +962,11 @@ function nitro() {
 function step(dt) {
   g.flash = Math.max(0, g.flash - dt * 4);
   if (g.mode === 'crash') { g.crashT -= dt; g.ring += dt * 1.5; dt *= g.crashT > 1.75 ? .16 : g.crashT > 1.45 ? .45 : 1; if (g.crashT <= 0) return over() }     // gerak lambat pas benturan
+  if (g.mode === 'play' && g.air > 1.7 && Math.abs(g.airV) < 4 && !calm) dt *= .6;                 // gerak lambat di puncak lompatan
   g.t += dt; g.hit = Math.max(0, g.hit - dt * 1.1);
   if (g.boost > 0) { g.boost = Math.max(0, g.boost - dt); g.nos = g.boost / RULES.nos.time; nosHud(); if (!g.boost) nosEnd() }
   g.glowN += ((g.boost > 0 ? 1 : 0) - g.glowN) * Math.min(1, dt * 8);
-  const play = g.mode === 'play', drive = play || g.mode === 'menu', fell = g.mode === 'crash' || g.mode === 'over', braking = play && (keys.has('b') || foot);
+  const play = g.mode === 'play', drive = play || g.mode === 'menu', fell = g.mode === 'crash' || g.mode === 'over', braking = play && !g.air && (keys.has('b') || foot);
   if (g.mode === 'menu') autopilot();
   if (drive) {
     const top = g.mode === 'menu' ? 130 : braking ? RULES.brakeTo : RULES.top(g.dist) + (g.boost > 0 ? RULES.nos.extra : 0);
@@ -929,19 +974,20 @@ function step(dt) {
     const dir = play ? keys.has('r') - keys.has('l') : 0;
     if (dir) g.goal = clamp(g.x + dir * 2.6, -5.9, 5.9); else if (play && keys.size === 0 && g.keyed) g.goal = clamp(g.x + g.vx * .12, -5.9, 5.9);
     g.keyed = !!dir;
-    const lat = g.boost > 0 ? 14 : 10.5, want = clamp((g.goal - g.x) * 7, -lat, lat); g.vx += (want - g.vx) * Math.min(1, dt * 13); g.x = clamp(g.x + g.vx * dt, -5.9, 5.9);
+    if (g.air > 0) g.v = Math.max(g.v, 110);
+    const lat = (g.boost > 0 ? 14 : 10.5) * (g.air > 0 ? .6 : 1), want = clamp((g.goal - g.x) * 7, -lat, lat); g.vx += (want - g.vx) * Math.min(1, dt * 13); g.x = clamp(g.x + g.vx * dt, -5.9, 5.9);
     if (Math.abs(g.goal - g.x) > .9) { g.side = Math.sign(g.goal - g.x); g.sideT = .75 } else if ((g.sideT -= dt) <= 0) g.side = 0;      // sein mobil pemain ikut arah belok
   } else if (fell) wreck(dt);
   const move = g.v / 3.6 * dt, rel = (g.v - (fell ? 20 : RULES.traffic)) / 3.6 * dt;
   g.scroll += move; if (play) { g.dist += move; if (g.boost > 0) g.extra = (g.extra || 0) + move * (RULES.nos.score - 1) }
   if (play && g.extra >= 1) { g.bonus += Math.floor(g.extra); g.extra %= 1 }
-  particles(dt, move);
+  particles(dt, move); if (play) skills(dt, rel); else if (g.item) g.item.z += Math.max(rel, 0);
   if ((g.comboT -= dt) <= 0) g.combo = 0;
   if ((g.row += Math.max(0, rel)) > RULES.rowGap(g.dist)) { g.row = 0; addRow(-272) }
   for (const c of g.cars) {
-    if (c.hit) { c.hit.multiplyScalar(1 - dt * 1.4); c.x = clamp(c.x + c.hit.x * dt, -8, 8); c.yaw += c.hit.y * dt; c.z += move - c.hit.z * dt; continue }
+    if (c.hit) { c.hit.multiplyScalar(1 - dt * 1.4); c.x = clamp(c.x + c.hit.x * dt, -8, 8); c.yaw += c.hit.y * dt; c.z += move - c.hit.z * dt; if (c.y > 0 || c.yV > 0) { c.yV -= 17 * dt; c.y += c.yV * dt; c.tilt -= c.hit.x * .35 * dt; if (c.y <= 0) { c.y = c.yV = 0; c.tilt = 0 } } continue }
     c.z += Math.max(rel, fell ? 0 : -9);
-    if (play && !c.turn && g.dist > 900 && c.z < -18 - rel / dt * 2 && c.z > -88 - rel / dt * 2 && Math.random() < dt * .12) {      // pindah jalur, pakai sein
+    if (play && !c.turn && !c.stay && g.dist > 900 && c.z < -18 - rel / dt * 2 && c.z > -88 - rel / dt * 2 && Math.random() < dt * .12) {      // pindah jalur, pakai sein
       const to = c.lane + pick([-1, 1]);
       if (to >= 0 && to < 4 && to !== c.safe && canMove(c, to) && !g.cars.some(o => o !== c && (o.lane === to || o.to === to && o.turn) && Math.abs(o.z - c.z) < 15)) { c.turn = .001; c.to = to; c.from = c.x }
     }
@@ -951,14 +997,61 @@ function step(dt) {
     if (c.turn && c.turn < 2) { c.turn = Math.min(2, c.turn + dt * 1.1); const u = clamp(c.turn - .8, 0, 1.2) / 1.2; c.x = c.from + (LANES[c.to] - c.from) * u * u * (3 - 2 * u); if (c.turn >= 2) c.lane = c.to }
     if (play) {
       const dx = Math.abs(c.x - g.x);
-      if (dx < 1.72 && Math.abs(c.z) < (c.len + 4.4) / 2 - .15) { crash(c); break }
-      if (!c.passed && c.z > c.len / 2 + 1) { c.passed = true; if (dx < RULES.nearGap) { g.combo++; g.comboT = 4; const b = RULES.nearBonus * g.combo; g.bonus += b; const was = g.nos, on = g.boost > 0; if (on) { g.boost = Math.min(RULES.nos.time, g.boost + RULES.nos.refill); g.nos = g.boost / RULES.nos.time; nosHud(); if (!calm) $('nos').animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], 260) } else { g.nos = Math.min(1, g.nos + RULES.nos.fill(g.combo)); if (g.nos > .985) g.nos = 1; if (was < 1 && g.nos === 1) readySound(); nosHud() } call((g.combo > 1 ? `Mepet x${g.combo}! ` : 'Mepet! ') + '+' + b + (on ? ', NOS nambah!' : was < 1 && g.nos >= 1 ? ', NOS siap!' : '')); whoosh(1800, .35, .35, c.x - g.x) } else whoosh(700, .12, .3, c.x - g.x) }
+      const reach = (c.len + 4.4) / 2;
+      if (g.air > 0) {                                      // di udara: lewat di atas mobil, atau mental di atapnya
+        if (dx < 1.9 && !c.passed && c.z > -1) { c.passed = true; reward(c, true) }
+        if (dx < 1.72 && g.airV < 0 && g.air < c.roof + .1 && c.z < reach && -c.z - reach < rel / dt * .12) { g.air = Math.max(g.air, c.roof * .85); leap(Math.max(.9, (reach + 1 - c.z) / Math.max(rel / dt, 9))); if (!c.passed) { c.passed = true; reward(c, true) } emitSparks(16, g.x, g.air, 0, 5) }
+      } else if (dx < (g.liquid > 0 ? 1.25 : 1.72) && Math.abs(c.z) < reach - .15) {
+        if (g.oyen > 0 || g.safeT > 0) { bump(c); continue }
+        if (g.life) { saved(c); continue }
+        crash(c); break;
+      }
+      if (!c.passed && c.z > c.len / 2 + 1) { c.passed = true; if (dx < RULES.nearGap && g.air < 1) reward(c); else whoosh(700, .12, .3, c.x - g.x) }
     }
   }
   g.cars = g.cars.filter(c => c.z < 26 && c.z > -330 || (freeCar(c), false));
   g.braking = braking;
 }
+function reward(c, over) {                                // nyalip mepet, atau lompat di atas mobil
+  g.combo++; g.comboT = 4; const b = over ? RULES.skill.jumpBonus : RULES.nearBonus * g.combo; g.bonus += b; const was = g.nos, on = g.boost > 0;
+  if (on) { g.boost = Math.min(RULES.nos.time, g.boost + RULES.nos.refill); g.nos = g.boost / RULES.nos.time; if (!calm) $('nos').animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], 260) }
+  else { g.nos = Math.min(1, g.nos + RULES.nos.fill(g.combo)); if (g.nos > .985) g.nos = 1; if (was < 1 && g.nos === 1) readySound() }
+  nosHud(); call((over ? 'Lompat! ' : g.combo > 1 ? `Mepet x${g.combo}! ` : 'Mepet! ') + '+' + b + (on ? ', NOS nambah!' : was < 1 && g.nos >= 1 ? ', NOS siap!' : '')); whoosh(1800, .35, .35, c.x - g.x);
+}
+
+// ---------------------------------------------------------------- Skill
+const GRAV = 20.6, meow = () => { note('sawtooth', 480, 880, .09, .16); note('sawtooth', 880, 420, .09, .34, .15); note('triangle', 960, 840, .07, .4, .06) };
+const leap = t => { g.airV = GRAV * t / 2; g.air = Math.max(g.air, .02) };
+function take(kind) {
+  if (kind === 'jump') { g.air = .45; leap(RULES.skill.air); meow() } else for (const [i, f] of [660, 880, 1320].entries()) note('triangle', f, f, .16, .16, i * .07);
+  if (kind === 'life') g.life = true; else if (kind !== 'jump') g[kind] = RULES.skill[kind];
+  call(SKILL[kind][1]); navigator.vibrate?.(40); dropItem();
+}
+function bump(c) {                                        // mobil lain mental
+  const d = Math.sign(c.x - g.x) || pick([-1, 1]); c.hit = new V3(d * rnd(9, 13), -d * rnd(4, 8), g.v / 3.6 + rnd(2, 8)); c.y = .01; c.yV = rnd(5, 8); c.passed = true;
+  g.hit = Math.max(g.hit, .4); emitSparks(34, (c.x + g.x) / 2, .6, clamp(c.z / 2, -2.3, 2.3), 8); burst('lowpass', 900, 90, .8, .35); navigator.vibrate?.(50);
+  if (g.oyen > 0) { g.bonus += RULES.skill.bumpBonus; call('Mental! +' + RULES.skill.bumpBonus) }
+}
+function saved(c) {                                       // Sembilan nyawa kepake
+  g.life = false; bump(c); g.safeT = 1.5; g.v = Math.max(78, g.v * .6); g.combo = 0; g.hit = .8; g.flash = calm ? 0 : .25; call('Nyawa kepake!'); meow();
+}
+function skills(dt, rel) {
+  const v = rel / dt, near = (w, ahead) => g.cars.some(c => !c.hit && Math.abs(c.x - g.x) < w && Math.abs(c.z) < (c.len + 4.4) / 2 + ahead);
+  if (!g.item && !busy()) g.itemT -= dt;
+  if (g.item) { const i = g.item; i.z += Math.max(rel, -9); if (Math.abs(i.x - g.x) < 1.6 && i.z > -2.1 && i.z < 2.6 && !g.air) take(i.kind); else if (i.z > 9) dropItem() }
+  if (g.air > 0) {
+    g.airV -= GRAV * dt; g.air += g.airV * dt;
+    if (g.air <= 0) {                                       // mendarat, kecuali tepat di depannya ada mobil: lompat lagi
+      const c = g.cars.filter(c => !c.hit && Math.abs(c.x - g.x) < 1.95 && c.z < 2 && -c.z - (c.len + 4.4) / 2 < v * .5).sort((a, b) => a.z - b.z)[0]; g.air = 0;
+      if (c) leap(Math.max(.9, ((c.len + 4.4) / 2 + 1 - c.z) / Math.max(v, 9))); else { g.hit = Math.max(g.hit, .45); emitSparks(26, g.x, .1, 1.4, 6) } burst('lowpass', 500, 60, .7, .25);
+    }
+  }
+  if (g.oyen > 0 && (g.oyen -= dt) <= 0) { g.oyen = 0; g.safeT = 1.2 }
+  if (g.liquid > 0 && (g.liquid -= dt) <= 0) g.liquid = near(1.85, 1 + Math.max(0, v) * .35) ? .02 : 0;      // jangan balik gede pas lagi kejepit
+  if (g.safeT > 0) g.safeT = Math.max(0, g.safeT - dt);
+}
 function crash(c) {
+  g.oyen = g.liquid = g.liq = g.safeT = g.air = g.airV = 0; g.life = false;
   const side = Math.sign(g.x - c.x) || 1, force = g.v / 215, ix = (g.x + c.x) / 2, iz = clamp(c.z / 2, -2.3, 2.3);
   g.mode = 'crash'; g.crashT = 2.5; g.hit = 1; g.flash = calm ? 0 : .42; g.ring = calm ? 9 : 0; g.boost = 0; keys.clear(); foot = false; drag = null;
   g.spinV = -side * rnd(3, 4.4); g.vx = side * (3 + force * 4); g.hopV = 1.6 + force * 2.4; g.hop = .01; g.down = 0; scrape.base = g.scroll;
@@ -983,40 +1076,48 @@ addEventListener('blur', pause); document.addEventListener('visibilitychange', (
 
 // ---------------------------------------------------------------- Gambar satu frame
 $('gauge').innerHTML = '<i></i>'.repeat(20); const bars = [...$('gauge').children], num = $('speed').firstElementChild, look = new V3();
+const chip = (el, kind) => { if (el.kind === kind) return; el.kind = kind; el.hidden = !kind; if (!kind) return; const c = document.createElement('canvas'); c.width = c.height = 126; const x = c.getContext('2d'); x.translate(21, 19); x.scale(.84, .84); skillIcon(x, kind); el.replaceChildren(c); el.style.setProperty('--c', SKILL[kind][0]) };
+function perkHud() { chip($('pLife'), g.life ? 'life' : ''); const k = g.oyen > 0 ? 'oyen' : g.liquid > 0 ? 'liquid' : ''; chip($('pTime'), k); if (k) $('pTime').style.setProperty('--p', Math.round(g[k] / RULES.skill[k] * 100) + '%') }
 let camX = 0, sx = 0, sy = 0;
 function draw(dt) {
   const s = g.scroll, tall = innerWidth < innerHeight, fast = clamp((g.v - 90) / 125, 0, 1);
   chunks.forEach((c, i) => { c.position.z = 60 - mod(i * LEN - s, LOOP) });
-  car.position.set(g.x, g.hop, 0); car.rotation.y = -g.vx * .022 + g.spin;
-  body.rotation.z = g.vx * .007; body.position.y = -g.sag + (calm || g.sag ? 0 : Math.sin(g.t * 31) * .004); body.rotation.x = g.braking ? .018 : -g.glowN * .022 + g.hop * .3; body.rotation.z += g.hop * .35 * Math.sign(g.spinV || 1) + g.roll; body.rotation.x += g.pitch;
+  for (const k in items) { const on = g.item?.kind === k; items[k].visible = on; if (on) { items[k].position.set(g.item.x, 0, g.item.z); if (items[k].box) { items[k].box.position.y = 1.3 + (calm ? 0 : Math.sin(g.t * 3) * .12); items[k].box.rotation.y = calm ? 0 : Math.sin(g.t * 1.7) * .5 } } }
+  const live = g.mode === 'play' || g.mode === 'pause', blink = calm ? .5 : .5 + .5 * Math.sin(g.t * 26), glow = g.oyen > 0 ? (g.oyen < 1 ? blink : .75 + .25 * Math.sin(g.t * 9)) * .34 : g.liquid > 0 ? (g.liquid < 1 ? blink : 1) * .13 : 0;
+  g.liq += ((g.liquid > 0 ? 1 : 0) - g.liq) * Math.min(1, dt * 11); const q = g.liq, wob = calm ? 0 : Math.sin(g.t * 13) * .05 * q; car.scale.set(1 - .42 * q + wob, 1 - .3 * q - wob, 1 + .16 * q);
+  M.gloss.emissive.set(g.oyen > 0 ? 0xff6a14 : 0x18ffc8); M.gloss.emissiveIntensity = glow; car.visible = !(live && g.safeT > 0 && !calm && g.t * 12 % 1 < .4);
+  const ring = g.life ? '#ff5fa8' : g.oyen > 0 ? '#ff8a1e' : ''; aura.visible = live && !!ring; if (ring) { aura.material.color.set(ring).multiplyScalar(2 + (calm ? 0 : Math.sin(g.t * 5) * .6)); aura.position.set(g.x, g.air + .3 + (calm ? 0 : Math.sin(g.t * 3) * .12), 0) }
+  car.position.set(g.x, g.hop + g.air, 0); car.rotation.y = -g.vx * .022 + g.spin;
+  body.rotation.z = g.vx * .007; body.position.y = -g.sag + (calm || g.sag ? 0 : Math.sin(g.t * 31) * .004); body.rotation.x = g.braking ? .018 : -g.glowN * .022 + g.hop * .3; body.rotation.z += g.hop * .35 * Math.sign(g.spinV || 1) + g.roll; body.rotation.x += g.pitch + (g.air > 0 ? clamp(g.airV * .026, -.2, .3) : 0);
   rims.forEach((q, i) => { if (!q.off) q.roll = (q.roll - Math.min(g.v / 3.6 / .345, 26) * (g.mode === 'pause' ? 0 : dt)) % (Math.PI * 2); q.o.rotation.set(q.roll, q.off ? q.yaw : 0, q.off ? q.lean : 0); const m = spot[i]; m.visible = q.off; if (q.off) { m.position.set(q.o.position.x, .02, q.o.position.z); m.material.opacity = .8 * clamp(1.5 - q.o.position.y, 0, 1) } });
   scrapes.visible = scrape.n.some(n => n > 1); scrapes.position.z = s - scrape.base; scrapes.material.uniforms.time.value = g.t;
   flames.visible = g.glowN > .03 && g.mode !== 'crash'; if (flames.visible) flames.children.forEach((f, i) => { const u = g.glowN * (calm ? 1 : rnd(.75, 1.15)); f.scale.set(1, 1, i < 6 ? u : 1); f.visible = i < 6 || u > .3 });
-  tail.rotation.set(calm ? 0 : Math.sin(g.t * 2.9) * .06, 0, g.vx * .05 + (calm ? 0 : Math.sin(g.t * 4.6) * .26));
+  tail.rotation.set((calm ? 0 : Math.sin(g.t * 2.9) * .06) - Math.min(g.air, 1) * .35, 0, g.vx * .05 + (calm ? 0 : Math.sin(g.t * 4.6) * .26));
   M.tail.color.setScalar(g.braking || g.mode === 'crash' ? 1.9 : 1);
-  for (const c of g.cars) { c.o.position.set(c.x, 0, c.z); c.o.rotation.y = c.hit ? c.yaw : c.turn && c.turn < 2 ? -(LANES[c.to] - c.from) * .02 * Math.sin(clamp(c.turn - .8, 0, 1.2) / 1.2 * Math.PI) : 0; sein(c.blink, c.hit ? 2 : c.turn > 0 && c.turn < 2 ? Math.sign(LANES[c.to] - c.from) : 0, g.t * 2.6 % 1 < .55) }
+  for (const c of g.cars) { c.o.position.set(c.x, c.y || 0, c.z); c.o.rotation.z = c.tilt || 0; c.o.rotation.y = c.hit ? c.yaw : c.turn && c.turn < 2 ? -(LANES[c.to] - c.from) * .02 * Math.sin(clamp(c.turn - .8, 0, 1.2) / 1.2 * Math.PI) : 0; sein(c.blink, c.hit ? 2 : c.turn > 0 && c.turn < 2 ? Math.sign(LANES[c.to] - c.from) : 0, g.t * 2.6 % 1 < .55) }
   sein(seinP, g.mode === 'crash' || g.mode === 'over' ? 2 : g.side, g.t * 2.6 % 1 < .55);
   lampLight.position.set(6.5, 6.6, mod(s + 4, 28) - 14);
   camX += (g.x * .86 - camX) * Math.min(1, dt * 7);
   const n = g.mode === 'crash' ? 0 : g.glowN, sh = calm ? 0 : g.hit * g.hit * .3 + fast * .006 + n * .012;
-  camera.fov = (tall ? 62 : 47) + fast * 7 + n * 15 - g.hit * 5; camera.position.set(camX + rnd(-sh, sh), (tall ? 2.2 : 1.95) + rnd(-sh, sh), tall ? 8.7 : 7.9); look.set(camX * .97 + g.vx * .03, tall ? 1.2 : 1.25, -9);
+  camera.fov = (tall ? 62 : 47) + fast * 7 + n * 15 - g.hit * 5; camera.position.set(camX + rnd(-sh, sh), (tall ? 2.2 : 1.95) + g.air * .5 + rnd(-sh, sh), tall ? 8.7 : 7.9); look.set(camX * .97 + g.vx * .03, (tall ? 1.2 : 1.25) + g.air * .3, -9);
   camera.lookAt(look); camera.updateProjectionMatrix();
   const open = !$('panel').hidden, ease = Math.min(1, dt * 5); sx += ((open && !tall ? .5 : 0) - sx) * ease; sy += ((open ? tall ? .42 : .1 : 0) - sy) * ease;      // geser gambar supaya mobil nggak ketutup teks
   const shift = (c, y) => { c.projectionMatrix.elements[8] = -sx; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert() }; shift(camera, sy);
   mirror.position.copy(camera.position).y *= -1; look.y *= -1; mirror.lookAt(look); mirror.projectionMatrix.copy(camera.projectionMatrix); shift(mirror, -sy);
-  const u = road.material.uniforms; u.scroll.value = mod(s, LOOP); u.time.value = g.t % 100; u.carX.value = g.x; u.pose.value.set(Math.cos(yawNow()), Math.sin(yawNow()), g.hop); u.brake.value = g.braking ? .9 : 0; u.nos.value = n;
-  sprayU.time.value = g.t % 600; carSpray.value = g.hop > .05 ? 0 : g.v * (1 - n * .45); for (const c of g.cars) c.spray.value = c.hit ? 0 : 78; drawTrail(n);
+  const u = road.material.uniforms; u.scroll.value = mod(s, LOOP); u.time.value = g.t % 100; u.carX.value = g.x; u.pose.value.set(Math.cos(yawNow()), Math.sin(yawNow()), g.hop + g.air); u.thin.value = car.scale.x; u.brake.value = g.braking ? .9 : 0; u.nos.value = n;
+  sprayU.time.value = g.t % 600; carSpray.value = g.hop + g.air > .05 ? 0 : g.v * (1 - n * .45); for (const c of g.cars) c.spray.value = c.hit ? 0 : 78; drawTrail(n);
   const r = rain.material.uniforms; r.time.value = g.t % 700; r.run.value = mod(s, 4400); r.v.value = g.v; r.cx.value = camX;
   film.uniforms.blur.value = calm ? 0 : fast * .06 + n * .1 + g.hit * .05; film.uniforms.nos.value = n; film.uniforms.ring.value = g.ring; film.uniforms.flash.value = g.flash; film.uniforms.asp.value = innerWidth / innerHeight; film.uniforms.time.value = g.t % 10; film.uniforms.hit.value = g.hit;
   road.visible = rain.visible = false; renderer.setRenderTarget(refl); renderer.clear(); renderer.render(scene, mirror); renderer.setRenderTarget(null); road.visible = rain.visible = true;
   composer.render(dt);
   if (!$('hud').hidden) { $('score').textContent = score().toLocaleString('id'); num.textContent = Math.round(g.v); const k = Math.round(g.v / 290 * 20); bars.forEach((b, i) => b.className = i < k ? i > 14 ? 'on nos' : i > 12 ? 'on max' : 'on' : ''); if (callT > 0 && (callT -= dt) <= 0) $('call').style.opacity = 0 }
+  if (!$('hud').hidden) perkHud();
   hum(dt);
 }
 let last = 0;
 function frame(now) { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); if (g.mode !== 'pause' && !g.manual) step(dt); draw(dt); if (raw < .5) watch(raw); requestAnimationFrame(frame) }
 
-g.step = step; g.draw = draw; g.autopilot = autopilot; g.score = score; g.start = start; g.nitro = nitro; g.eng = eng; g.audio = () => au; g.song = song; g.rules = RULES; g.rims = rims; g.info = renderer.info; window.game = g;   // kebuka di console, enak buat ngetes
+g.step = step; g.draw = draw; g.autopilot = autopilot; g.score = score; g.start = start; g.nitro = nitro; g.eng = eng; g.audio = () => au; g.song = song; g.rules = RULES; g.rims = rims; g.take = take; g.info = renderer.info; window.game = g;   // kebuka di console, enak buat ngetes
 reset(); g.v = 120; resize();
 $('gfx').textContent = 'Grafis: ' + gfxMode; $('go').textContent = 'Gas!'; $('go').disabled = false;
 if (best) $('msg').textContent += ` Rekor lo ${best.toLocaleString('id')}.`;
