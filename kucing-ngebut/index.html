@@ -383,7 +383,18 @@ function carParts(k, type, paint, lights = true) {
 // ---------------------------------------------------------------- Mobil pemain: Catvento, mobil sport berkuping dan berekor kucing
 const car = new THREE.Group(), body = new THREE.Group(), tail = new THREE.Group(), rims = [];      // rims: empat ban yang bisa copot
 scene.add(car); car.add(body);
+const SHARED = new Kit(), TAIL = new Kit(), LOOK_LOW = [], SHELL = [
+    [-2.38, [0, .15], [.6, .14], [.76, .2], [.78, .28], [.66, .37], [.4, .4], [0, .42]],
+    [-2.1, [0, .13], [.84, .13], [.95, .26], [.97, .4], [.88, .53], [.55, .5], [0, .52]],
+    [-1.42, [0, .13], [.7, .16], [.97, .44], [1, .56], [.9, .7], [.6, .62], [0, .63]],
+    [-.8, [0, .13], [.88, .13], [.95, .27], [.96, .5], [.88, .72], [.7, .72], [0, .74]],
+    [.2, [0, .13], [.88, .13], [.9, .26], [.93, .52], [.88, .76], [.72, .81], [0, .84]],
+    [.85, [0, .14], [.84, .14], [.95, .32], [.99, .58], [.95, .81], [.74, .87], [0, .89]],
+    [1.6, [0, .16], [.6, .18], [.99, .46], [1.02, .6], [.97, .82], [.78, .87], [0, .88]],
+    [2.12, [0, .2], [.6, .22], [.97, .44], [1, .56], [.95, .78], [.82, .83], [0, .83]],
+    [2.36, [0, .22], [.6, .24], [.93, .4], [.97, .52], [.92, .72], [.8, .77], [0, .77]]];
 M.gloss = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .34, metalness: .2, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 3.2, side: THREE.DoubleSide });
+M.wing = M.gloss;
 M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THREE.DoubleSide });
 {
   const OR = '#ff6a14', BK = '#0b0b0e', FW = 1.92, FH = .6;        // wajah belakang 1,92 x 0,6 meter
@@ -407,7 +418,7 @@ M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THRE
   M.skin = std({ map: skin, emissiveMap: skin, emissive: 0xffffff, emissiveIntensity: .55, transparent: true, roughness: .4, depthWrite: false });
   const UV = (x, y, w, h) => ({ u: x / 1536, v: 1 - (y + h) / 960, w: w / 1536, h: h / 960 });
 
-  const k = new Kit(), t = new Kit();
+  const k = new Kit(), t = TAIL, c = SHARED;      // k = khusus versi ringan, c dan t = dipakai juga versi HD
   // bodi dari irisan-irisan melintang: tiap baris [z, lalu titik x,y dari bawah ke atas]
   const loft = (mat, color, rows) => {
     const rings = rows.map(([z, ...p]) => [...p, ...p.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x, y, z])), n = rings[0].length, v = [];
@@ -417,17 +428,8 @@ M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THRE
     k.add(mat, toCreasedNormals(g, .5), color, 0, 0, 0);
   };
   const quad = (mat, color, a, b, c, d, m = 1) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d].flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals(); k.add(mat, g, color, 0, 0, 0, 0, 0, 0, m) };
-  const bar = (mat, color, a, b, w, m) => { const p = new V3(...a), q = new V3(...b), g = new THREE.BoxGeometry(w, w, p.distanceTo(q)); g.lookAt(q.clone().sub(p)); p.add(q).multiplyScalar(.5); k.add(mat, g, color, p.x, p.y, p.z, 0, 0, 0, m) };
-  loft('gloss', BK, [
-    [-2.38, [0, .15], [.6, .14], [.76, .2], [.78, .28], [.66, .37], [.4, .4], [0, .42]],
-    [-2.1, [0, .13], [.84, .13], [.95, .26], [.97, .4], [.88, .53], [.55, .5], [0, .52]],
-    [-1.42, [0, .13], [.7, .16], [.97, .44], [1, .56], [.9, .7], [.6, .62], [0, .63]],
-    [-.8, [0, .13], [.88, .13], [.95, .27], [.96, .5], [.88, .72], [.7, .72], [0, .74]],
-    [.2, [0, .13], [.88, .13], [.9, .26], [.93, .52], [.88, .76], [.72, .81], [0, .84]],
-    [.85, [0, .14], [.84, .14], [.95, .32], [.99, .58], [.95, .81], [.74, .87], [0, .89]],
-    [1.6, [0, .16], [.6, .18], [.99, .46], [1.02, .6], [.97, .82], [.78, .87], [0, .88]],
-    [2.12, [0, .2], [.6, .22], [.97, .44], [1, .56], [.95, .78], [.82, .83], [0, .83]],
-    [2.36, [0, .22], [.6, .24], [.93, .4], [.97, .52], [.92, .72], [.8, .77], [0, .77]]]);
+  const bar = (mat, color, a, b, w, m, to = k) => { const p = new V3(...a), q = new V3(...b), g = new THREE.BoxGeometry(w, w, p.distanceTo(q)); g.lookAt(q.clone().sub(p)); p.add(q).multiplyScalar(.5); to.add(mat, g, color, p.x, p.y, p.z, 0, 0, 0, m) };
+  loft('gloss', BK, SHELL);
   loft('gloss', BK, [
     [-1.2, [0, .6], [.7, .6], [.62, .66], [0, .68]],
     [-.22, [0, .6], [.78, .72], [.5, 1.08], [0, 1.1]],
@@ -444,45 +446,196 @@ M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THRE
   L([.47, 1.07, .82], [.52, .9, 1.62]); L([.52, .9, 1.62], [.36, .895, 1.74]); L([.36, .895, 1.74], [0, .9, 1.74]);
   L([.89, .135, -.8], [.89, .135, .75], .8, .018); L([.89, .15, .3], [.96, .33, .82], .8); L([.6, .145, -2.4], [.86, .135, -2.1], .8); L([.0, .15, -2.41], [.6, .145, -2.4], .8); L([.95, .82, .9], [.99, .82, 1.5], .6, .01);
   // wajah belakang: panel hitam, stiker, lampu Y
-  k.plane('skin', FW, FH, '#fff', 0, .47, 2.372, 0, UV(0, 0, 1536, 480));
-  k.box('dark', 1.86, .03, .05, '#17171c', 0, .755, 2.37); k.box('dark', .5, .05, .02, '#050506', 0, .505, 2.368); k.box('dark', .74, .15, .012, '#08080a', 0, .315, 2.366);
+  c.plane('skin', FW, FH, '#fff', 0, .47, 2.377, 0, UV(0, 0, 1536, 480));
+  c.box('dark', 1.86, .03, .05, '#17171c', 0, .755, 2.37); c.box('dark', .5, .05, .02, '#050506', 0, .505, 2.368); c.box('dark', .74, .15, .012, '#08080a', 0, .315, 2.366);
   for (const s of [-1, 1]) {
-    k.box('dark', .5, .15, .012, '#040405', s * .7, .655, 2.366);
-    const lamp = (a, b, w = .026, m = 2.6) => { const p = new V3(s * a[0], a[1], 2.385), q = new V3(s * b[0], b[1], 2.385), g = new THREE.BoxGeometry(p.distanceTo(q), w, .03); g.rotateZ(Math.atan2(q.y - p.y, q.x - p.x)); p.add(q).multiplyScalar(.5); k.add('tail', g, '#ff7a1a', p.x, p.y, p.z, 0, 0, 0, m) };
+    c.box('dark', .5, .15, .012, '#040405', s * .7, .655, 2.366);
+    const lamp = (a, b, w = .026, m = 2.6) => { const p = new V3(s * a[0], a[1], 2.385), q = new V3(s * b[0], b[1], 2.385), g = new THREE.BoxGeometry(p.distanceTo(q), w, .03); g.rotateZ(Math.atan2(q.y - p.y, q.x - p.x)); p.add(q).multiplyScalar(.5); c.add('tail', g, '#ff7a1a', p.x, p.y, p.z, 0, 0, 0, m) };
     lamp([.48, .668], [.86, .672]); lamp([.855, .672], [.915, .712]); lamp([.855, .672], [.915, .624]); lamp([.75, .575], [.9, .578], .018);
     // knalpot, difuser
-    k.round('gloss', .3, .15, .3, .04, BK, s * .72, .26, 2.24); k.round('glow', .25, .098, .02, .009, OR, s * .72, .262, 2.392); k.round('dark', .222, .07, .02, .009, '#020203', s * .72, .262, 2.397);
-    for (const x of [.16, .32, .47]) k.box('gloss', .02, .11, .34, BK, s * x, .175, 2.2);
+    c.round('gloss', .3, .15, .3, .04, BK, s * .72, .26, 2.24); c.round('glow', .25, .098, .02, .009, OR, s * .72, .262, 2.392); c.round('dark', .222, .07, .02, .009, '#020203', s * .72, .262, 2.397);
+    for (const x of [.16, .32, .47]) c.box('wing', .02, .11, .34, BK, s * x, .175, 2.2);
     // tanduk roda, spion, sayap samping
     for (const [z, w] of [[1.62, .36], [-1.42, .28]]) {
       const x = s * (1.04 - w / 2), e = s * (w / 2 + .005), q = new Kit();
       q.tube('dark', .345, w, '#2b2b33', 0, 0, 0, 0, Math.PI / 2, 28); q.tube('dark', .27, w + .006, '#050506', 0, 0, 0, 0, Math.PI / 2, 24); q.tube('paint', .2, w + .012, '#565a68', 0, 0, 0, 0, Math.PI / 2, 20); q.tube('gloss', .085, w + .03, '#9094a4', 0, 0, 0, 0, Math.PI / 2, 12);
       q.add('glow', new THREE.TorusGeometry(.268, .007, 6, 32), OR, e, 0, 0, 0, Math.PI / 2, 0, .8);
       for (let i = 0; i < 5; i++) { const g = new THREE.BoxGeometry(.02, .26, .045); g.translate(0, .13, 0); g.rotateX(i * Math.PI * .4); q.add('gloss', g, '#24242b', e, 0, 0) }
-      const o = q.build(); o.rotation.order = 'YZX'; car.add(o); rims.push({ o, s, front: z < 0, half: w / 2, home: new V3(x, .345, z), v: new V3(), off: false, at: 0, lean: 0, leanV: 0, yaw: 0 });
+      const o = new THREE.Group(), low = q.build(); o.add(low); LOOK_LOW.push(low); o.rotation.order = 'YZX'; car.add(o); rims.push({ o, s, front: z < 0, half: w / 2, home: new V3(x, .345, z), v: new V3(), off: false, at: 0, lean: 0, leanV: 0, yaw: 0 });
       k.tube('dark', .15, .16, '#2a2422', s * .84, .345, z, 0, Math.PI / 2, 16); k.tube('paint', .13, .02, '#6d6a70', s * .925, .345, z, 0, Math.PI / 2, 24); k.tube('dark', .05, .04, '#1a1614', s * .935, .345, z, 0, Math.PI / 2, 12);      // rem cakram, kelihatan kalau bannya copot
       const arch = new THREE.TorusGeometry(.385, .03, 8, 24, Math.PI); k.add('gloss', arch, BK, s * .995, .345, z, 0, Math.PI / 2, 0);
     }
-    k.round('gloss', .2, .1, .13, .04, BK, s * 1.0, .86, -.62); k.box('dark', .16, .03, .05, BK, s * .86, .82, -.6);
+    c.round('gloss', .2, .1, .13, .04, BK, s * 1.0, .86, -.62); c.box('dark', .16, .03, .05, BK, s * .86, .82, -.6);
     k.plane('skin', .4, .4, '#fff', s * .966, .49, -.22, s * Math.PI / 2, UV(50, 580, 300, 300)); k.plane('skin', .5, .34, '#fff', s * .985, .42, .66, s * Math.PI / 2, UV(420, 610, 400, 270));
     // lampu depan
-    for (const [a, b] of [[[.62, .47, -2.2], [.86, .55, -1.95]], [[.86, .55, -1.95], [.9, .5, -2.02]]]) bar('glow', '#fff0dc', [s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], .03, 4);
+    for (const [a, b] of [[[.62, .47, -2.2], [.86, .55, -1.95]], [[.86, .55, -1.95], [.9, .5, -2.02]]]) bar('glow', '#fff0dc', [s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], .03, 4, c);
     // kuping
     const ear = (r, holeR) => { const f = (p, q) => { p.moveTo(-.1 * q, 0); p.quadraticCurveTo(-.085 * q, .13 * q, .035 * q, .235 * q); p.quadraticCurveTo(.1 * q, .12 * q, .1 * q, 0); p.closePath() }; const e = new THREE.Shape(); f(e, r); if (holeR) { const h = new THREE.Path(); f(h, holeR); e.holes.push(h) } return e };
-    const put = (mat, shape, depth, color, z, m, y = 0) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: depth > .02, bevelSize: .012, bevelThickness: .02, bevelSegments: 2, curveSegments: 10 }); if (s < 0) g.scale(-1, 1, 1); if (s < 0) { const i = g.attributes.position.array; for (let q = 0; q < i.length; q += 9) for (let w = 0; w < 3; w++) [i[q + 3 + w], i[q + 6 + w]] = [i[q + 6 + w], i[q + 3 + w]]; g.computeVertexNormals() } k.add(mat, g, color, s * .5, 1.05 + y, z, 0, 0, -s * .2, m) };
+    const put = (mat, shape, depth, color, z, m, y = 0) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: depth > .02, bevelSize: .012, bevelThickness: .02, bevelSegments: 2, curveSegments: 10 }); if (s < 0) g.scale(-1, 1, 1); if (s < 0) { const i = g.attributes.position.array; for (let q = 0; q < i.length; q += 9) for (let w = 0; w < 3; w++) [i[q + 3 + w], i[q + 6 + w]] = [i[q + 6 + w], i[q + 3 + w]]; g.computeVertexNormals() } c.add(mat, g, color, s * .5, 1.05 + y, z, 0, 0, -s * .2, m) };
     put('gloss', ear(1.12), .1, BK, .1); put('glow', ear(1.0, .74), .008, OR, .222, 1, .012); put('glow', ear(1.0, .8), .008, OR, .07, .8, .012);
   }
   // sayap belakang
-  k.round('gloss', 1.5, .035, .3, .016, BK, 0, .985, 2.12, -.06);
-  for (const s of [-1, 1]) { k.round('gloss', .3, .034, .3, .016, BK, s * .87, .955, 2.12, -.06, 0, -s * .22); k.box('gloss', .03, .2, .18, BK, s * .47, .89, 2.1) }
-  k.box('tail', .34, .012, .01, '#ff4a12', 0, .985, 2.275, 2);
-  k.plane('halo', 1.5, .8, '#ff6a14', -.72, .65, 2.5, 0, null, .3); k.plane('halo', 1.5, .8, '#ff6a14', .72, .65, 2.5, 0, null, .3);
-  body.add(k.build());
+  c.round('wing', 1.5, .035, .3, .016, BK, 0, .985, 2.12, -.06);
+  for (const s of [-1, 1]) { c.round('wing', .3, .034, .3, .016, BK, s * .87, .955, 2.12, -.06, 0, -s * .22); c.box('wing', .03, .2, .18, BK, s * .47, .89, 2.1) }
+  c.box('tail', .34, .012, .01, '#ff4a12', 0, .985, 2.275, 2);
+  c.plane('halo', 1.5, .8, '#ff6a14', -.72, .65, 2.5, 0, null, .3); c.plane('halo', 1.5, .8, '#ff6a14', .72, .65, 2.5, 0, null, .3);
+  const own = [k.build(), c.build()]; LOOK_LOW.push(...own); body.add(...own);
   // ekor: melengkung ke atas, digoyang di draw()
   const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [0, .05, .2], [0, .17, .36], [0, .36, .4], [0, .52, .3], [0, .57, .14], [0, .5, .02]].map(p => new V3(...p)));
   t.add('gloss', new THREE.TubeGeometry(curve, 48, .042, 12), BK, 0, 0, 0); t.add('gloss', new THREE.SphereGeometry(.043, 12, 10), BK, 0, .5, .02);
   for (let i = 0; i < 9; i++) { const u = .3 + i * .075, p = curve.getPointAt(u), g = new THREE.TorusGeometry(.0415, .006, 6, 18); g.lookAt(curve.getTangentAt(u)); t.add('glow', g, OR, p.x, p.y, p.z, 0, 0, 0, .95) }
-  tail.add(t.build()); tail.position.set(0, .83, 2.02); body.add(tail);
+  LOOK_LOW.push(t.build()); tail.add(LOOK_LOW.at(-1)); tail.position.set(0, .83, 2.02); body.add(tail);
+}
+
+// ---------------------------------------------------------------- Catvento HD: cuma dirakit dan dipakai di grafis tinggi
+const LOOK = { hd: null, low: LOOK_LOW, paint: [M.gloss] };
+function wetPaint(m, defs = {}) {                         // cat metalik, serat karbon, butiran air, dan lubang spatbor dihitung di shader
+  m.defines = { ...m.defines, ...defs }; m.customProgramCacheKey = () => 'cat' + Object.keys(defs);
+  m.onBeforeCompile = q => {
+    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vON=normal;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vO,vON;uniform mat3 normalMatrix;
+vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+vec3 drops(vec2 uv,float s){vec2 g=uv/s,i=floor(g),f=fract(g)-.5;vec3 h=h3(vec3(i+91.,s*700.));float q=max(h.z-.5,0.)/.5,r=.09+.27*q*q;vec2 d=f-(h.xy-.5)*(1.-2.*r);float l=length(d)/r;return l<1.&&h.z>.5?vec3(d/r*sqrt(l),smoothstep(1.,.75,l)):vec3(0.);}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+#ifdef CUT
+ if(abs(vO.x)>.64&&(length(vO.yz-vec2(.345,1.62))<.385||length(vO.yz-vec2(.345,-1.42))<.378))discard;
+#endif
+ vec3 aN=abs(vON);bool up=aN.y>max(aN.x,aN.z),sd=!up&&aN.x>aN.z;vec2 pu=up?vO.xz:sd?vO.zy:vO.xy;float px=length(fwidth(vO));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#define TO(v) (normalMatrix*(up?vec3(v.x,0.,v.y):sd?vec3(0.,v.y,v.x):vec3(v,0.)))
+#ifdef WEAVE
+ {vec2 c=pu/.017,i=floor(c),f=fract(c)-.5;bool m=mod(i.x+i.y,4.)<2.;float k=smoothstep(.02,.007,px);vec2 t=m?vec2(f.x,0.):vec2(0.,f.y);normal=normalize(normal+TO(t)*.7*k);diffuseColor.rgb*=mix(1.,m?1.75:.45,k);}
+#else
+ #ifndef CLEAR
+ {float c=.0022*exp2(floor(log2(max(px*.9/.0022,1.)))),k=smoothstep(.016,.003,c);vec3 h=h3(floor(vO/c)+7.);normal=normalize(normal+normalMatrix*(h-.5)*.26*k);diffuseColor.rgb+=vec3(.07,.06,.075)*step(.88,h.x)*h.y*k;}
+ #endif
+#endif`)
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+ {vec3 d=drops(pu,.055)+drops(pu+3.7,.03);d*=smoothstep(.017,.006,px);clearcoatNormal=normalize(clearcoatNormal+TO(d.xy)*.6);normal=normalize(normal+TO(d.xy)*.2);
+#ifdef CLEAR
+ diffuseColor.a=min(1.,diffuseColor.a+d.z*.12);
+#endif
+ }`);
+  };
+  return m;
+}
+function buildHD() {
+  const OR = '#ff6a14', BK = '#0b0b0e', CB = '#17171b', V = V3, lerp = (a, b, t) => a + (b - a) * t;
+  const phys = o => new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+  M.paintHD = wetPaint(phys({ roughness: .36, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 3.4 }));
+  M.shellHD = wetPaint(M.paintHD.clone(), { CUT: '' });
+  M.carbon = wetPaint(phys({ roughness: .42, metalness: .3, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 2.8 }), { WEAVE: '' });
+  M.clear = wetPaint(phys({ roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 7, transparent: true, opacity: .46, depthWrite: false }), { CLEAR: '' });
+  M.metal = std({ roughness: .3, metalness: .85, envMapIntensity: 3.2, side: THREE.DoubleSide }); M.black = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const tread = normalTex(256, 2.2, c => { c.fillStyle = grey(190); c.fillRect(0, 0, 256, 256); c.strokeStyle = grey(30); c.lineWidth = 15; for (const x of [0, 128, 256]) { c.beginPath(); c.moveTo(x - 30, 60); c.lineTo(x + 34, 128); c.lineTo(x - 30, 196); c.stroke() } }); tread.repeat.set(26, 1);
+  M.tyre = std({ roughness: .78, metalness: 0, normalMap: tread, envMapIntensity: 1.3 });
+  LOOK.paint.push(M.paintHD, M.shellHD);
+
+  // bodi: irisan yang sama, dihaluskan pakai kurva
+  const cr = (a, b, c, d, t) => lerp(b + (c - b) * t, .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t), .72);
+  const fine = (P, n, before, after) => { const out = []; for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j < n; j++) out.push(P[i].map((v, k) => cr((P[i - 1] || before || P[i])[k], v, P[i + 1][k], (P[i + 2] || after || P[i + 1])[k], j / n))); out.push(P.at(-1)); return out };
+  const rows = SHELL.map(r => r.map(p => Array.isArray(p) ? [...p] : p)); rows[2][5] = [.9, .765]; rows[2][6] = [.6, .665]; rows[2][7] = [0, .65];      // spatbor depan sedikit berotot
+  const rings = fine(rows.map(([z, ...p]) => [z, ...fine(p, 5, [-p[1][0], p[1][1]], [-p.at(-2)[0], p.at(-2)[1]]).flat()]), 7);
+  const inset = (r, dz, f) => [r[0] + dz, ...r.slice(1).map((v, i) => i % 2 ? .5 + (v - .5) * f : v * f)];
+  rings.unshift(inset(rings[0], -.022, .955)); rings.push(inset(rings.at(-1), .008, .975));
+  const k = new Kit(), half = rings.map(r => ({ z: r[0], p: Array.from({ length: (r.length - 1) / 2 }, (_, i) => [r[1 + i * 2], r[2 + i * 2]]) }));
+  { const full = half.map(({ z, p }) => [...p, ...p.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x, y, z])), n = full[0].length, v = [];
+    for (let r = 0; r + 1 < full.length; r++) for (let i = 0; i < n; i++) { const a = full[r], b = full[r + 1], j = (i + 1) % n; v.push(a[i], a[j], b[i], a[j], b[j], b[i]) }
+    for (const [ring, front] of [[full[0], 1], [full.at(-1), 0]]) for (let i = 1; i + 1 < n; i++) v.push(ring[0], ring[front ? i + 1 : i], ring[front ? i : i + 1]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length * 2), 2)); k.add('shellHD', toCreasedNormals(g, .62), BK, 0, 0, 0) }
+  // titik di permukaan bodi: dipakai buat nempelin garis, celah panel, dan stiker
+  const cross = (p, v, a, b) => { let m = null; for (let i = 0; i + 1 < p.length; i++) { const s = p[i][a] - v, e = p[i + 1][a] - v; if (s * e <= 0 && s !== e) { const q = lerp(p[i][b], p[i + 1][b], s / (s - e)); if (m === null || q > m) m = q } } return m };
+  const at = (z, v, a, b, miss) => { let i = 0; while (i < half.length - 2 && half[i + 1].z < z) i++; const A = half[i], B = half[i + 1], p = cross(A.p, v, a, b) ?? miss, q = cross(B.p, v, a, b) ?? miss; return lerp(p, q, clamp((z - A.z) / (B.z - A.z || 1), 0, 1)) };
+  const side = (y, z, s = 1) => new V(s * at(z, y, 1, 0, .9), y, z), top = (x, z) => new V(x, at(z, Math.abs(x), 0, 1, .7), z);
+  const bar = (mat, color, p, q, w, m, h = w) => { if (p.distanceTo(q) < 1e-4) return; const g = new THREE.BoxGeometry(w, h, p.distanceTo(q) + w * .4); g.lookAt(q.clone().sub(p)); k.add(mat, g, color, (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, 0, 0, 0, m) };
+  const walk = (pts, step = .07) => pts.flatMap((p, i) => { if (!i) return [p]; const a = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / step)); return Array.from({ length: n }, (_, j) => [lerp(a[0], p[0], (j + 1) / n), lerp(a[1], p[1], (j + 1) / n)]) });
+  const run = (mat, color, f, pts, w, m) => { const q = walk(pts).map(([a, b]) => f(a, b)); for (let i = 0; i + 1 < q.length; i++) bar(mat, color, q[i], q[i + 1], w, m) };
+  const gap = (f, pts) => { run('black', '#000', f, pts, .012); run('paintHD', '#3a3a44', (a, b) => f(a, b).add(new V(0, .0075, .0075)), pts, .005) };
+  for (const s of [-1, 1]) {
+    const X = (y, z) => side(y, z, s), Y = (x, z) => top(s * x, z);
+    gap(X, [[.73, -.78], [.5, -.74], [.24, -.62], [.2, -.5], [.2, .42], [.3, .62], [.52, .74], [.74, .68]]);      // pintu
+    gap(X, [[.24, -2.02], [.5, -1.96]]); gap(X, [[.42, 2.08], [.76, 2.02]]);                                     // bemper
+    gap(Y, [[.42, -2.2], [.56, -1.75], [.6, -1.3]]); gap(Y, [[.56, 1.8], [.74, 1.74], [.8, 1.15], [.72, .95]]);  // kap depan, tutup mesin
+    run('black', '#000', (a, b) => X(.64 + .055 * Math.sin(a), 1.0 + .055 * Math.cos(a)), Array.from({ length: 19 }, (_, i) => [i * Math.PI / 9, 0]), .009);      // tutup bensin
+    run('black', '#000', X, [[.655, .3], [.655, .48]], .026); run('metal', '#8a8a94', X, [[.662, .31], [.662, .47]], .01);                                       // gagang pintu
+    run('glow', OR, X, [[.15, -.8], [.15, .75]], .016, .8); run('glow', OR, X, [[.16, .32], [.33, .82]], .013, .8); run('glow', OR, X, [[.8, .9], [.8, 1.5]], .009, .6);
+    for (const z of [1.62, -1.42]) { const r = z > 0 ? .39 : .383; run('paintHD', BK, a => X(.345 + r * Math.sin(a), z + r * Math.cos(a)), Array.from({ length: 25 }, (_, i) => [-.35 + i * (Math.PI + .7) / 24, 0]), .026) }
+    // skirt karbon, saluran udara samping
+    k.round('carbon', .07, .05, 1.62, .02, CB, s * .905, .135, -.02); run('black', '#000', X, [[.38, .8], [.56, .98]], .075); run('carbon', CB, X, [[.4, .82], [.55, .97]], .022);
+    // stiker menempel di lekuk bodi
+    for (const [w, h, y, z, u, v, uw, vh] of [[.4, .4, .49, -.22, 50, 580, 300, 300], [.5, .34, .42, .66, 420, 610, 400, 270]]) {
+      const g = new THREE.PlaneGeometry(w, h, 10, 8), p = g.attributes.position, t = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) { const q = X(y + p.getY(i), z - s * p.getX(i)); p.setXYZ(i, q.x + s * .006, q.y, q.z); t.setXY(i, (u + t.getX(i) * uw) / 1536, 1 - (v + (1 - t.getY(i)) * vh) / 960) }
+      g.computeVertexNormals(); k.add('skin', g, '#fff', 0, 0, 0);
+    }
+  }
+  gap(top, [[-.42, -2.2], [0, -2.23], [.42, -2.2]]); gap(top, [[-.56, 1.8], [.56, 1.8]]);
+  k.round('carbon', 1.66, .022, .34, .01, CB, 0, .125, -2.24); run('glow', OR, (x, z) => new V(x, .14, z), [[-.86, -2.1], [-.6, -2.4], [.6, -2.4], [.86, -2.1]], .016, .8);
+
+  // kabin: rangka, kaca, dan isinya
+  const quad = (mat, color, pts, n = 1, bow = 0) => { const [a, b, c, d] = pts.map(p => new V(...p)), v = [], P = (i, j) => { const u = i / n, t = j / n, p = a.clone().lerp(b, u).lerp(d.clone().lerp(c, u), t); const e = bow * 4 * u * (1 - u); p.y += e; return [p.x, p.y, p.z] };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) v.push(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j), P(i + 1, j + 1), P(i, j + 1));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length * 2), 2)); k.add(mat, toCreasedNormals(g, .7), color, 0, 0, 0) };
+  quad('paintHD', BK, [[-.5, 1.075, -.27], [.5, 1.075, -.27], [.49, 1.07, .7], [-.49, 1.07, .7]], 8, .04); k.round('dark', .92, .02, .9, .01, '#0a0a0c', 0, 1.058, .21);
+  quad('clear', '#141d2b', [[-.72, .665, -1.18], [.72, .665, -1.18], [.47, 1.078, -.27], [-.47, 1.078, -.27]], 8, .035);
+  quad('clear', '#141d2b', [[-.43, 1.085, .7], [.43, 1.085, .7], [.46, .915, 1.52], [-.46, .915, 1.52]], 6, .02);
+  quad('paintHD', BK, [[-.46, .912, 1.5], [.46, .912, 1.5], [.68, .86, 1.76], [-.68, .86, 1.76]], 4, .012);
+  for (const s of [-1, 1]) {
+    quad('clear', '#141d2b', [[s * .775, .725, -.98], [s * .785, .8, .56], [s * .53, 1.06, .5], [s * .53, 1.06, -.2]]);
+    quad('paintHD', BK, [[s * .785, .78, .54], [s * .7, .85, 1.72], [s * .49, 1.068, .7], [s * .53, 1.066, .48]]); quad('paintHD', BK, [[s * .43, 1.088, .69], [s * .49, 1.07, .69], [s * .7, .86, 1.74], [s * .46, .915, 1.52]]);
+    bar('paintHD', BK, new V(s * .75, .68, -1.2), new V(s * .5, 1.075, -.27), .05, 1, .035); bar('paintHD', BK, new V(s * .52, 1.068, -.28), new V(s * .52, 1.066, .52), .035); bar('black', '#000', new V(s * .782, .735, -1.0), new V(s * .788, .8, .58), .016);
+    run('glow', OR, (x, z) => new V(s * x, 1.094 - Math.max(0, z - .7) * .214 + (z > 1.5 ? .004 : 0), z), [[.46, .72], [.49, 1.5]], .012, .95);
+    // jok dengan jahitan oranye
+    k.round('dark', .42, .3, .1, .045, '#4a4048', s * .3, .87, .42, -.22); k.round('dark', .22, .1, .07, .03, '#564a54', s * .3, 1.0, .47, -.22); for (const x of [-.13, .13]) k.box('glow', .008, .24, .006, OR, s * .3 + x, .885, .362, .5, -.22);
+    k.box('glow', .5, .008, .01, OR, s * .3, .868, -.5, .7); k.box('glow', .006, .01, .9, OR, s * .66, .79, -.1, .5);
+  }
+  run('glow', OR, (x, z) => new V(x, .922, z), [[-.49, 1.5], [-.34, 1.62], [.34, 1.62], [.49, 1.5]], .012, .95);
+  k.round('dark', 1.25, .1, .3, .04, '#1c1a20', 0, .82, -.62); k.box('glow', .2, .07, .008, '#38d6ff', .02, .885, -.5, .9); k.box('glow', .16, .045, .008, '#ff9a4a', .3, .885, -.52, 1.1);
+  k.add('dark', new THREE.TorusGeometry(.125, .014, 8, 28), '#2a2730', .3, .895, -.36, -.35); for (const a of [0, 2.1, 4.2]) k.box('dark', .02, .11, .01, '#3a3640', .3 + Math.sin(a) * .06, .895 + Math.cos(a) * .056, -.36, 1, 0, 0, -a);
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 8; j++) { const x0 = -.7 + j * .175, z0 = -1.12 + i * .19, P = (x, z) => { const q = top(x, z); return [q.x, q.y + .006, q.z] }; quad('black', '#07070a', [P(x0, z0), P(x0 + .175, z0), P(x0 + .175, z0 + .19), P(x0, z0 + .19)]) }      // lantai kabin
+  // mesin V12 di balik kaca belakang
+  k.box('dark', .84, .02, .8, '#101014', 0, .872, 1.12); k.round('carbon', .2, .05, .62, .015, CB, 0, .9, 1.08);
+  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) k.tube('metal', .032, .05, '#b9bcc6', s * .17, .905, .82 + i * .1, 0, 0, 14); k.box('glow', .012, .012, .62, OR, s * .27, .895, 1.08, 1.1); bar('carbon', CB, new V(s * .38, .97, .78), new V(-s * .3, .91, 1.42), .028) }
+
+  // lampu LED berlapis
+  for (const s of [-1, 1]) {
+    k.box('tail', .4, .06, .006, '#ff5a10', s * .67, .669, 2.374, .28); k.box('tail', .385, .008, .012, '#ffd9a8', s * .672, .67, 2.402, 3.4);
+    for (let i = 0; i < 13; i++) k.box('tail', .017, .017, .012, '#ff7a1a', s * (.5 + i * .029), .628, 2.378, i % 2 ? 1.1 : 1.7);
+    k.box('metal', .42, .006, .02, '#7a7a86', s * .68, .598, 2.38); quad('clear', '#2a1208', [[s * .455, .59, 2.41], [s * .925, .59, 2.4], [s * .93, .725, 2.4], [s * .455, .725, 2.41]]);
+    const a = new V(s * .6, .455, -2.24), b = new V(s * .87, .54, -1.97); for (let i = 0; i < 3; i++) { const p = a.clone().lerp(b, .2 + i * .3); k.add('metal', new THREE.SphereGeometry(.034, 14, 10), '#9a9aa8', p.x, p.y - .035, p.z + .012); k.add('glow', new THREE.SphereGeometry(.019, 12, 8), '#eaf2ff', p.x, p.y - .035, p.z - .018, 0, 0, 0, 3) }
+    k.box('glow', .1, .008, .02, OR, s * 1.0, .845, -.555, 1);
+  }
+
+  // rem dan ruang roda
+  for (const s of [-1, 1]) for (const z of [1.62, -1.42]) {
+    const x = s * .925, r = z > 0 ? .385 : .378; { const g = new THREE.CylinderGeometry(r, r, .4, 32, 1, true); k.add('black', g, '#050506', s * .84, .345, z, 0, 0, Math.PI / 2) } k.add('black', new THREE.CircleGeometry(r, 32), '#030304', s * .645, .345, z, 0, Math.PI / 2, 0);
+    k.tube('metal', .205, .024, '#a09a96', x, .345, z, 0, Math.PI / 2, 40); k.tube('dark', .095, .06, '#26242a', x, .345, z, 0, Math.PI / 2, 24); k.tube('dark', .05, .3, '#1a1a1e', s * .8, .345, z, 0, Math.PI / 2, 12);
+    for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, q = i % 2 ? .13 : .17; k.tube('black', .008, .027, '#000', x, .345 + Math.sin(a) * q, z + Math.cos(a) * q, 0, Math.PI / 2, 6) }
+    const c = new THREE.Shape(); c.absarc(0, 0, .232, -.55, .55, false); c.absarc(0, 0, .135, .5, -.5, true); const g = new THREE.ExtrudeGeometry(c, { depth: .075, bevelSize: .008, bevelThickness: .008, bevelSegments: 2, curveSegments: 12 }); g.translate(0, 0, -.0375); g.rotateY(Math.PI / 2); g.rotateX(z > 0 ? 2.6 : .5); k.add('paint', g, OR, x, .345, z);
+  }
+
+  // ban dan velg
+  const wheel = (o, w) => {
+    const q = new Kit(), h = w / 2, tyre = [[.262, .8], [.285, .97], [.318, 1], [.337, .9], [.344, .7], [.345, .5], [.333, .47], [.333, .38], [.345, .35], [.345, .07], [.333, .05]];
+    const lathe = (mat, pts, color, seg) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.rotateZ(-Math.PI / 2); q.add(mat, g, color, 0, 0, 0) };
+    lathe('tyre', [...tyre.map(([r, y]) => [r, -y * h]), ...tyre.map(([r, y]) => [r, y * h]).reverse()], '#26262c', 64);
+    lathe('metal', [[.236, -h * .8], [.232, h * .3], [.246, h * .7], [.262, h * .82], [.268, h * .92], [.262, h * .97]], '#5a5c68', 64);
+    q.add('glow', new THREE.TorusGeometry(.266, .0065, 8, 72), OR, h * .985, 0, 0, 0, Math.PI / 2, 0, .8);
+    for (let i = 0; i < 10; i++) {                         // lima pasang jari-jari cekung
+      const f = new THREE.Shape(); f.moveTo(-.021, .035); f.lineTo(-.012, .25); f.lineTo(.012, .25); f.lineTo(.021, .035); f.closePath();
+      const g = new THREE.ExtrudeGeometry(f, { depth: .02, bevelSize: .006, bevelThickness: .007, bevelSegments: 2 }); g.rotateX(.17); g.rotateY(Math.PI / 2); g.rotateX(Math.floor(i / 2) * Math.PI * .4 + (i % 2 ? .17 : -.17)); q.add('paintHD', g, '#34343e', h - .085, 0, 0);
+    }
+    q.tube('paintHD', .06, .05, '#2a2a32', h - .065, 0, 0, 0, Math.PI / 2, 28); q.tube('metal', .034, .06, '#8a8c98', h - .055, 0, 0, 0, Math.PI / 2, 20); q.tube('glow', .013, .064, OR, h - .055, 0, 0, 0, Math.PI / 2, 12, .9);
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * .4 + .6; q.tube('metal', .0075, .06, '#c0c2cc', h - .06, Math.sin(a) * .047, Math.cos(a) * .047, 0, Math.PI / 2, 8) }
+    const b = q.build(); b.rotation.y = o.s < 0 ? Math.PI : 0; o.o.add(b); return b;
+  };
+  const over = { gloss: M.paintHD, wing: M.carbon }, shell = k.build(over), extra = SHARED.build(over), tip = TAIL.build(over); body.add(shell, extra); tail.add(tip);
+  LOOK.hd = [shell, extra, tip, ...rims.map(q => wheel(q, q.half * 2))]; for (const o of LOOK.hd) o.traverse(m => { m.layers.set(1); if (m.material === M.clear) m.renderOrder = 1 });
+}
+function carLook() {                                      // pantulan di aspal selalu pakai mobil versi ringan
+  const hd = level === 'tinggi'; if (hd && !LOOK.hd) buildHD(); mirror.layers.enable(2);
+  for (const o of LOOK.low) o.traverse(m => m.layers.set(hd ? 2 : 0)); LOOK.hd?.forEach(o => o.visible = hd);
 }
 
 // Api NOS dari knalpot
@@ -798,7 +951,7 @@ function resize() {
   composer.setPixelRatio(d); composer.setSize(w, h);
   refl.setSize(Math.max(64, Math.floor(W * q.refl)), Math.max(64, Math.floor(H * q.refl)));
   road.material.uniforms.res.value.set(W, H); rainGeo.setDrawRange(0, q.rain * 2); sprayGeo.setDrawRange(0, q.spray); sprayU.px.value = H; road.material.uniforms.hi.value = q.hi;
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.updateProjectionMatrix(); carLook();
 }
 addEventListener('resize', resize);
 const slow = { n: 0, t: 0 };
@@ -1085,7 +1238,7 @@ function draw(dt) {
   for (const k in items) { const on = g.item?.kind === k; items[k].visible = on; if (on) { items[k].position.set(g.item.x, 0, g.item.z); if (items[k].box) { items[k].box.position.y = 1.3 + (calm ? 0 : Math.sin(g.t * 3) * .12); items[k].box.rotation.y = calm ? 0 : Math.sin(g.t * 1.7) * .5 } } }
   const live = g.mode === 'play' || g.mode === 'pause', blink = calm ? .5 : .5 + .5 * Math.sin(g.t * 26), glow = g.oyen > 0 ? (g.oyen < 1 ? blink : .75 + .25 * Math.sin(g.t * 9)) * .34 : g.liquid > 0 ? (g.liquid < 1 ? blink : 1) * .13 : 0;
   g.liq += ((g.liquid > 0 ? 1 : 0) - g.liq) * Math.min(1, dt * 11); const q = g.liq, wob = calm ? 0 : Math.sin(g.t * 13) * .05 * q; car.scale.set(1 - .42 * q + wob, 1 - .3 * q - wob, 1 + .16 * q);
-  M.gloss.emissive.set(g.oyen > 0 ? 0xff6a14 : 0x18ffc8); M.gloss.emissiveIntensity = glow; car.visible = !(live && g.safeT > 0 && !calm && g.t * 12 % 1 < .4);
+  for (const m of LOOK.paint) { m.emissive.set(g.oyen > 0 ? 0xff6a14 : 0x18ffc8); m.emissiveIntensity = glow } car.visible = !(live && g.safeT > 0 && !calm && g.t * 12 % 1 < .4);
   const ring = g.life ? '#ff5fa8' : g.oyen > 0 ? '#ff8a1e' : ''; aura.visible = live && !!ring; if (ring) { aura.material.color.set(ring).multiplyScalar(2 + (calm ? 0 : Math.sin(g.t * 5) * .6)); aura.position.set(g.x, g.air + .3 + (calm ? 0 : Math.sin(g.t * 3) * .12), 0) }
   car.position.set(g.x, g.hop + g.air, 0); car.rotation.y = -g.vx * .022 + g.spin;
   body.rotation.z = g.vx * .007; body.position.y = -g.sag + (calm || g.sag ? 0 : Math.sin(g.t * 31) * .004); body.rotation.x = g.braking ? .018 : -g.glowN * .022 + g.hop * .3; body.rotation.z += g.hop * .35 * Math.sign(g.spinV || 1) + g.roll; body.rotation.x += g.pitch + (g.air > 0 ? clamp(g.airV * .026, -.2, .3) : 0);

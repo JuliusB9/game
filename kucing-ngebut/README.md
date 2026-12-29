@@ -32,7 +32,7 @@ Kardus neon berkuping kucing muncul sesekali di jalan. Tabrak buat ngambil, efek
 
 Buka `index.html` di browser. Butuh internet, karena library [three.js](https://threejs.org) 0.170.0 dan font dimuat dari CDN. Kalau dibuka langsung dari folder, suara mesinnya pakai versi cadangan, karena browser nggak ngizinin baca berkas rekaman. Buat suara lengkap, buka lewat GitHub Pages atau server lokal.
 
-Kalau berat, ganti **Grafis** di menu ke `hemat`. Mode `otomatis` nurunin kualitas sendiri kalau perangkatnya kewalahan.
+Kalau berat, ganti **Grafis** di menu ke `hemat`. Mode `otomatis` nurunin kualitas sendiri kalau perangkatnya kewalahan. Catvento versi HD (kaca tembus pandang, serat karbon, butiran air) cuma muncul di grafis tinggi.
 
 ## Ngatur kesulitan
 
