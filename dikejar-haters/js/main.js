@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buatBahan, kolong, rnd, pick, clamp, lerp, smooth } from './bahan.js';
+import { buatBahan, kolong, panggangAO, G, GRAD, rnd, pick, clamp, lerp, smooth } from './bahan.js';
 import { buatKota, JALUR, POTONG } from './kota.js';
 import { buatLangit, SEHARI, sebutan } from './langit.js';
 import { buatSuara } from './suara.js';
@@ -55,11 +55,11 @@ export async function mulai(support) {
   const bulat = new T.Group(); { const c = new T.Mesh(new T.CylinderGeometry(.24, .24, .2, 20)); c.position.set(0, .1, 0); c.castShadow = true; bulat.add(c) } const jejak = kolong(bulat, .5), tapak = [hero, ...Array(6)].map(() => { const j = jejak.clone(); scene.add(j); return j });
   const POS = [[-.72, 0], [.74, .3], [0, .95], [-1.45, 1.1], [1.5, 1.35], [.6, 2.0]];
   const haters = hatG.map((g, i) => { const o = orang(g, g.scene); o.dx = POS[i][0]; o.dz = POS[i][1]; o.x = o.dx; o.g.scale.setScalar(rnd(.96, 1.04)); o.play('lari'); o.mix.setTime(i * .13); return o });
-  const helm = kota.helm(new Susun(), .62).build(), motor = kota.motor(new Susun(), -1, false, '#159a48').build(), payung = kota.payung(new Susun(), 0).build(); helm.visible = motor.visible = payung.visible = false; scene.add(helm, motor, payung);
+  const helm = kota.helm(new Susun(), .62).build(), motor = panggangAO(kota.motor(undefined, -1, false, '#159a48').build()), payung = kota.payung(new Susun(), 0).build(); helm.visible = motor.visible = payung.visible = false; scene.add(helm, motor, payung);
 
   // ---------------------------------------------------------------- Rintangan dan potongan kota: dibuat sekali, dipakai ulang
   const kolam = {}, ambil = (k, buat) => { const p = (kolam[k] ??= []), o = p.pop() ?? buat(); o.visible = true; if (!o.parent) scene.add(o); return o }, balik = (k, o) => { o.visible = false; kolam[k].push(o) };
-  const cetakan = {}; for (const [n, r] of Object.entries(kota.R)) cetakan[n] = r.bikin().map(k => { const o = k.build(); if (r.tipe !== 'licin') o.add(kolong(o)); return o });
+  const cetakan = {}; for (const [n, r] of Object.entries(kota.R)) cetakan[n] = r.bikin().map(k => { const o = panggangAO(k.build()); if (r.tipe !== 'licin') o.add(kolong(o)); return o });
   const tanah = {}; for (const [w, n] of Object.entries(kota.JENIS)) { tanah[w] = []; for (let i = 0; i < n; i++) { tanah[w].push(kota.W[w](i)); if (i % 2) await new Promise(r => setTimeout(r)) } }
   const gapura = kota.gapura(), kereta = kota.kereta(); scene.add(gapura, kereta);
   const petak = new Map();
@@ -222,11 +222,22 @@ export async function mulai(support) {
     const q = g.tembak; sandal.visible = target.visible = !!q && g.mode === 'lari'; if (sandal.visible) { sandal.position.set(lerp(q.dari, q.x, q.t), lerp(2.4, .3 + g.y, q.t) + Math.sin(q.t * Math.PI) * 1.9, lerp(6.5, 0, q.t)); sandal.rotation.set(g.t * 13, g.t * 5, 0); target.position.set(q.x, g.y + .05, 0); target.scale.setScalar(1.5 - q.t * .5) }
     for (let i = 0; i < PN; i++) { const p = part[i]; if (p.l > 0) { p.l -= dt; p.vy -= 12 * dt; p.x += p.vx * dt; p.y = Math.max(.02, p.y + p.vy * dt); p.z += (p.vz + g.v * .6) * dt; D.position.set(p.x, p.y, p.z); D.rotation.set(p.l * 9, p.l * 7, 0); D.scale.setScalar(p.s * clamp(p.l / p.m * 1.6, 0, 1)); D.updateMatrix(); pm.setMatrixAt(i, D.matrix) } else pm.setMatrixAt(i, Z0) } pm.instanceMatrix.needsUpdate = true;
     kamera(dt); S.dekat(g.mode === 'tangkap' ? clamp(g.usai, 0, 1) * .5 * (g.usai > 7 ? .3 : 1) : g.mode === 'lari' ? smooth(8, 1.4, g.jarak) * .55 : 0); if (!$('hud').hidden) hud(dt); gambarKata(g.mode === 'jeda' ? 0 : dt);
-    if (level === 'tinggi') { bloom.strength = lerp(.1, .42, langit.malam); composer.render(dt) } else renderer.render(scene, cam);
+    G.waktu.value = calm ? g.t * .3 : g.t; G.meter.value = g.m; renderer.getDrawingBufferSize(G.layar.value); cermin();
+    if (level === 'tinggi') { bloom.strength = lerp(.1, .42, langit.malam); composer.render(dt) } else renderer.render(scene, cam); renderer.shadowMap.autoUpdate = bayangLama;
   }
 
+  // ---------------------------------------------------------------- Pantulan planar: kota digambar sekali lagi dari kamera yang dicerminin di bawah aspal. Cuma grafik tinggi
+  const kaca = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), balikCam = new T.PerspectiveCamera(), ukuran = new T.Vector2();
+  function cermin() {
+    const perlu = level === 'tinggi' && (G.basah.value > .06 || g.obs.some(o => o.r.tipe === 'licin')); G.cerminAda.value = perlu ? 1 : 0; G.cermin.value = null; if (!perlu) return;
+    ukuran.copy(G.layar.value).multiplyScalar(.5).floor(); if (kaca.width !== ukuran.x || kaca.height !== ukuran.y) kaca.setSize(ukuran.x, ukuran.y);
+    cam.updateMatrixWorld(); a1.setFromMatrixPosition(cam.matrixWorld); a2.set(0, 0, -1).transformDirection(cam.matrixWorld).add(a1); vv.set(0, 1, 0).transformDirection(cam.matrixWorld); a1.y *= -1; a2.y *= -1; vv.y *= -1;
+    balikCam.position.copy(a1); balikCam.up.copy(vv); balikCam.lookAt(a2); balikCam.updateMatrixWorld(); balikCam.projectionMatrix.copy(cam.projectionMatrix); balikCam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+    const s = renderer.shadowMap.autoUpdate; renderer.setRenderTarget(kaca); renderer.render(scene, balikCam); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(null); bayangLama = s; G.cermin.value = kaca.texture;
+  }
+  let bayangLama = true;
   // ---------------------------------------------------------------- Kualitas gambar
-  const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new T.Vector2(256, 256), .2, .5, .95); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new T.Vector2(256, 256), .2, .5, .95); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); const keluar = new OutputPass(); keluar.uniforms.grad = { value: GRAD }; composer.addPass(keluar);
   function ukur() {
     W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, level === 'tinggi' ? 2 : level === 'sedang' ? 1.6 : 1) * geser; renderer.setPixelRatio(d); renderer.setSize(W, H, false); if (level === 'tinggi') { composer.setPixelRatio(d); composer.setSize(W, H) } cam.aspect = W / H; cam.updateProjectionMatrix();
     const s = langit.surya.shadow, z = level === 'tinggi' ? 2048 : 1024; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null } langit.surya.castShadow = level !== 'hemat'; scene.fog.density = level === 'hemat' ? .0095 : .0064;

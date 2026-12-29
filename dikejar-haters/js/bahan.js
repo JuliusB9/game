@@ -17,6 +17,14 @@ T.ShaderChunk.project_vertex = straight.replace('gl_Position = projectionMatrix 
  gl_Position = projectionMatrix * mvPosition;`);
 for (const k of ['depth', 'distanceRGBA']) T.ShaderLib[k].vertexShader = T.ShaderLib[k].vertexShader.replace('#include <project_vertex>', straight);
 
+// Color grading beda tiap waktu, ditanam di rumus tone mapping. Nggak nambah lintasan gambar, jadi HP juga kebagian.
+// Isi: angkat bayangan (rgb), kuat terang (rgb), lalu jenuh, kontras, cadangan
+export const GRAD = new Float32Array([0, 0, 0, 1, 1, 1, 1, 0, 0]);
+{ const k = 'tonemapping_pars_fragment', a = T.ShaderChunk[k], i = a.indexOf('ACESFilmicToneMapping'), j = a.indexOf('return saturate( color );', i);
+  T.ShaderChunk[k] = a.slice(0, j) + `color = saturate(color); color = color * grad[1] + grad[0] * (1. - color); color = max(mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, grad[2].x), 0.); color = mix(color, color * color * (3. - 2. * color), grad[2].y);
+  ` + a.slice(j); T.ShaderChunk[k] = T.ShaderChunk[k].replace('uniform float toneMappingExposure;', 'uniform float toneMappingExposure; uniform vec3 grad[3];');
+  for (const n of ['basic', 'lambert', 'phong', 'standard', 'physical', 'toon', 'points', 'sprite']) T.ShaderLib[n].uniforms.grad = { value: GRAD } }
+
 // Bayangan kolong: siluet benda dilihat dari atas, makin dekat ke tanah makin gelap, lalu diburamkan
 export function kolong(group, tepi = .7) {
   const box = new T.Box3().setFromObject(group), x0 = box.min.x - tepi, z0 = box.min.z - tepi, w = box.max.x - x0 + tepi, d = box.max.z - z0 + tepi, N = 56, H = Math.min(224, Math.round(N * d / w)), a = new Float32Array(N * H), v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
@@ -31,7 +39,76 @@ export function kolong(group, tepi = .7) {
   const o = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, color: 0x0a0c14, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); o.renderOrder = 1; return o;
 }
 
+// Nilai bersama buat semua material: waktu (angin), meter (biar noda nempel di jalan), basah, dan gambar cermin
+export const G = { waktu: { value: 0 }, meter: { value: 0 }, basah: { value: 0 }, cermin: { value: null }, cerminAda: { value: 0 }, layar: { value: new T.Vector2(1, 1) }, udara: { value: new T.Color() }, kotor: { value: null } };
+// goyang: 'daun' | 'kain' (angin). debu: kadar debu dan karat. basah: 'jalan' | 'trotoar' | 'air' (pantulan)
+let RINGAN = false;                                             // HP: baca gambar lebih sedikit per titik
+function tempel(mat, { goyang, debu, basah }) {
+  mat.customProgramCacheKey = () => 'dh' + goyang + debu + basah;
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, G); const V = 'varying vec3 vD; varying vec3 vNo; varying vec2 vUa; uniform float waktu, meter;\n';
+    const ayun = { daun: 'float kt = smoothstep(1.2, 6., w0.y), fs = w0.x * .35 + (w0.z - meter) * .22; transformed.x += (sin(waktu * 1.3 + fs) * .16 + sin(waktu * 3.7 + fs * 5. + uv.x * 4.) * .05) * kt; transformed.y += sin(waktu * 2.9 + fs * 4. + uv.y * 5.) * .04 * kt;',
+      kain: '{ float kt = 1. - uv.y, fs = w0.x * 2.3; transformed.z += (sin(waktu * 2.2 + fs - uv.y * 2.) * .13 + sin(waktu * 5.1 + fs * 2. + uv.y * 5.) * .035 - .08) * kt; transformed.x += sin(waktu * 1.7 + fs) * .03 * kt; } { float kt = uv.x, fs = w0.z - meter; transformed.z += sin(waktu * 6. + fs - uv.x * 6.) * .13 * kt; transformed.y += sin(waktu * 4.3 + fs - uv.x * 4.) * .05 * kt; }' }[goyang] || '';
+    s.vertexShader = V + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 w0 = modelMatrix * vec4(position, 1.); ${ayun}
+      vD = vec3(position.x, w0.y, position.z); ${basah ? 'vD = vec3(w0.x, w0.y, meter - w0.z);' : ''} vNo = abs(normal); vUa = uv;`);
+    let f = V + 'uniform sampler2D kotor, cermin; uniform float basah, cerminAda; uniform vec2 layar; uniform vec3 udara; float dekil = 0., genang = 0., lembab = 0.;\n' + s.fragmentShader;
+    if (debu) f = f.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 q = vNo.y > .75 ? vD.xz : vNo.x > vNo.z ? vD.zy : vD.xy; vec4 k = texture2D(kotor, q * .31), k2 = ${RINGAN ? 'k.grba' : 'texture2D(kotor, q * vec2(1.7, .23))'}; float rendah = smoothstep(1.1, .1, vD.y);
+        dekil = clamp(rendah * (.25 + k.r * .7) + smoothstep(.52, .8, k.r) * .3 + smoothstep(.55, .8, k2.r) * .22, 0., 1.) * ${debu.toFixed(2)};
+        float karat = smoothstep(.6, .7, k.g) * (.35 + rendah) * ${debu.toFixed(2)};
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45 + vec3(.075, .058, .04), dekil * .75); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .06, .02), clamp(karat, 0., .8));
+        diffuseColor.rgb *= mix(.5, 1., smoothstep(-.05, .75, vD.y)); dekil = max(dekil, karat); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .95, dekil);').replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+      #ifdef USE_CLEARCOAT
+        material.clearcoat *= 1. - dekil;
+      #endif`);
+    if (basah) f = f.replace('#include <color_fragment>', `#include <color_fragment>
+      { float g = texture2D(kotor, vec2(vD.x * .085, vD.z * .043)).r, d = texture2D(kotor, vec2(vD.x * .5, vD.z * .4)).r;
+        ${basah === 'air' ? 'genang = 1.; lembab = 1.;' : `lembab = basah * (.62 + .38 * smoothstep(.35, .6, d)); ${basah === 'jalan' ? 'float t = mix(.8, .53, basah) - smoothstep(2.3, 3.7, abs(vD.x)) * .1 * basah; genang = smoothstep(t, t + .035, g + (d - .5) * .1) * smoothstep(.05, .3, basah);' : ''}`}
+        diffuseColor.rgb *= mix(1., .42, max(lembab * .75, genang)); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, .34, lembab * .75), .05, genang);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 rp = vec2(sin(vD.x * 9. + waktu * 2.) + sin(vD.z * 7. - waktu * 2.6), cos(vD.z * 8. + waktu * 1.9) + sin(vD.x * 6. - waktu)) * .006; normal = normalize(mix(normal, nonPerturbedNormal + vec3(rp, 0.), genang * .97)); }`)
+      .replace('#include <opaque_fragment>', `if (max(genang, lembab) > .15) { float c = max(dot(nonPerturbedNormal, normalize(vViewPosition)), 0.), fr = mix(.16, 1., pow(1. - c, 1.9)); vec2 q = gl_FragCoord.xy / layar; q.x = 1. - q.x; q += (normal.xy - nonPerturbedNormal.xy) * mix(.05, .5, genang);
+        vec3 pt = udara; if (cerminAda < .5) { float sisi = smoothstep(.4, 4., abs(vD.x)), garis = texture2D(kotor, vec2(vD.x * .11 + .3, vD.z * .021)).r; pt = udara * (.75 + 1.6 * basah) + mix(vec3(1., .5, .16), vec3(.25, .55, 1.), smoothstep(.45, .6, garis)) * smoothstep(.38, .62, texture2D(kotor, vec2(vD.x * .06, vD.z * .09)).g) * (.12 + sisi) * smoothstep(.45, .85, basah) * .55;${basah === 'air' ? ' pt += vec3(.05, .08, .15) * basah;' : ''} } else { float lod = mix(3.4, .4, genang); pt = vec3(0.); for (int i = -2; i < 3; i++) pt += min(textureLod(cermin, q + vec2(0., float(i) * .017 * (1. - genang)), lod).rgb, vec3(4.)); pt *= .2 + .16 * basah; }
+        outgoingLight = mix(outgoingLight, pt, clamp(fr * max(genang * .92, lembab * .8), 0., .94)); }
+      #include <opaque_fragment>`);
+    s.fragmentShader = f;
+  };
+  return mat;
+}
+
+// Normal halus berbobot luas: bidang besar tetap rata, cuma pinggirannya yang melengkung (weighted normals)
+function halusin(g, sudut = .75) {
+  if (g.index) g = g.toNonIndexed(); const p = g.attributes.position, n = p.count, H = new Map(), F = new Float32Array(n), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), key = i => `${Math.round(p.getX(i) * 2e3)},${Math.round(p.getY(i) * 2e3)},${Math.round(p.getZ(i) * 2e3)}`, N = [];
+  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c); const l = b.length(); N.push(b.clone().divideScalar(l || 1)); F[i / 3] = l; for (let k = 0; k < 3; k++) { const q = key(i + k); H.has(q) ? H.get(q).push(i / 3) : H.set(q, [i / 3]) } }
+  const o = new Float32Array(n * 3), cos = Math.cos(sudut); for (let i = 0; i < n; i++) { const f = i / 3 | 0; a.set(0, 0, 0); for (const j of H.get(key(i))) if (N[j].dot(N[f]) > cos) a.addScaledVector(N[j], F[j]); a.normalize(); o[i * 3] = a.x; o[i * 3 + 1] = a.y; o[i * 3 + 2] = a.z }
+  g.setAttribute('normal', new T.BufferAttribute(o, 3)); return g;
+}
+// Kotak berpinggiran serong. Normal di bidangnya lurus, di seronganya nyambung mulus
+function kotakSerong([w, h, d], r) {
+  const S = [w / 2, h / 2, d / 2], P = [], N = [], P3 = (c, a) => [0, 1, 2].map(k => c[k] * (k === a ? S[k] : S[k] - r)), nrm = (c, a) => [0, 1, 2].map(k => k === a ? c[k] : 0);
+  const tri = (v, luar) => { const [A, B, C] = v.map(q => q[0]), u = B.map((x, i) => x - A[i]), t = C.map((x, i) => x - A[i]), x = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]; if (x[0] * luar[0] + x[1] * luar[1] + x[2] * luar[2] < 0) v = [v[0], v[2], v[1]]; for (const q of v) { P.push(...q[0]); N.push(...q[1]) } }, V = (c, a) => [P3(c, a), nrm(c, a)], quad = (a, b, c, d, l) => { tri([a, b, c], l); tri([a, c, d], l) };
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3, mk = (x, y, z) => { const q = []; q[a] = x; q[b] = y; q[c] = z; return q }; for (const s of [-1, 1]) quad(V(mk(s, -1, -1), a), V(mk(s, 1, -1), a), V(mk(s, 1, 1), a), V(mk(s, -1, 1), a), nrm(mk(s, 0, 0), a)); for (const s of [-1, 1]) for (const t of [-1, 1]) quad(V(mk(s, t, -1), a), V(mk(s, t, 1), a), V(mk(s, t, 1), b), V(mk(s, t, -1), b), mk(s, t, 0)) }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri([V([x, y, z], 0), V([x, y, z], 1), V([x, y, z], 2)], [x, y, z]);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); return g;
+}
+// Sudut profil dibikin membulat
+const bulatin = (pts, tahap, r = .07) => { const o = [], n = pts.length; for (let i = 0; i < n; i++) { const a = pts[(i + n - 1) % n], b = pts[i], c = pts[(i + 1) % n], la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), ra = Math.min(r, la * .45) / la, rc = Math.min(r, lc * .45) / lc, A = [b[0] + (a[0] - b[0]) * ra, b[1] + (a[1] - b[1]) * ra], C = [b[0] + (c[0] - b[0]) * rc, b[1] + (c[1] - b[1]) * rc]; for (const t of tahap) o.push([0, 1].map(k => (1 - t) ** 2 * A[k] + 2 * t * (1 - t) * b[k] + t * t * C[k])) } return o };
+
+// AO dipanggang ke warna titik: tiap titik nembak sinar pendek ke segala arah, makin banyak kehalang makin gelap
+export function panggangAO(group, kuat = .85) {
+  const box = new T.Box3().setFromObject(group), u = box.getSize(new T.Vector3()), c = Math.max(.065, Math.max(u.x, u.y, u.z) / 110), nx = Math.ceil(u.x / c) + 2, ny = Math.ceil(u.y / c) + 2, nz = Math.ceil(u.z / c) + 2, isi = new Uint8Array(nx * ny * nz), ox = box.min.x - c, oy = box.min.y - c, oz = box.min.z - c;
+  const M = group.children.filter(m => m.castShadow), a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3();
+  for (const m of M) { const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count; for (let i = 0; i < n; i += 3) { const I = k => ix ? ix.getX(i + k) : i + k; a.fromBufferAttribute(p, I(0)); b.fromBufferAttribute(p, I(1)).sub(a); d.fromBufferAttribute(p, I(2)).sub(a); const q = Math.min(60, Math.ceil(Math.max(b.length(), d.length()) / (c * .8))); for (let s = 0; s <= q; s++) for (let t = 0; t <= q - s; t++) { const x = a.x + (b.x * s + d.x * t) / q, y = a.y + (b.y * s + d.y * t) / q, z = a.z + (b.z * s + d.z * t) / q; isi[((z - oz) / c | 0) * nx * ny + ((y - oy) / c | 0) * nx + ((x - ox) / c | 0)] = 1 } } }
+  const A = []; for (let i = 0; i < 26; i++) { const y = 1 - (i + .5) / 13, q = Math.sqrt(1 - y * y), f = i * 2.39996; A.push([Math.cos(f) * q, y, Math.sin(f) * q]) }
+  for (const m of M) { const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, w = m.geometry.attributes.color; if (!w) continue; for (let i = 0; i < p.count; i++) { const X = n.getX(i), Y = n.getY(i), Z = n.getZ(i), px = p.getX(i) + X * c * 1.7, py = p.getY(i) + Y * c * 1.7, pz = p.getZ(i) + Z * c * 1.7; let h = 0, t = 0; for (const r of A) { const k = r[0] * X + r[1] * Y + r[2] * Z; if (k < .15) continue; t += k; for (let s = 1; s < 7; s++) { const e = s * c * 1.3, y = py + r[1] * e, gx = (px + r[0] * e - ox) / c | 0, gy = (y - oy) / c | 0, gz = (pz + r[2] * e - oz) / c | 0; if (y < 0 || (gx >= 0 && gy >= 0 && gz >= 0 && gx < nx && gy < ny && gz < nz && isi[gz * nx * ny + gy * nx + gx])) { h += k * (1 - (s - 1) / 7); break } } } const v = 1 - kuat * Math.min(1, h / t); w.setXYZ(i, w.getX(i) * v, w.getY(i) * v, w.getZ(i) * v) } }
+  return group;
+}
+
 export function buatBahan(FINE, aniso) {
+  RINGAN = FINE < .6;
   const canvas = (w, h, draw, scale = FINE) => {
     const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
     const x = c.getContext('2d', { willReadFrequently: true }); x.scale(scale, scale); draw(x, w, h); return c;
@@ -53,6 +130,13 @@ export function buatBahan(FINE, aniso) {
   const speck = (c, w, h, n, a, dark = '0,0,0', light = '255,255,255', s = 3) => { for (let i = 0; i < n; i++) { c.fillStyle = `rgba(${Math.random() < .55 ? dark : light},${rnd(a)})`; const r = rnd(.6, s); c.fillRect(rnd(w), rnd(h), r, r) } };
   const stain = (c, w, h, n, a, col = '0,0,0') => { for (let i = 0; i < n; i++) { const x = rnd(w), y = rnd(h), r = rnd(20, 110), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${rnd(a)})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r) } };
 
+  { // Noda bersama: merah = noda besar, hijau = karat. Nyambung di tiap sisi
+    const N = 256, o = new Uint8Array(N * N * 4), kisi = (f, b) => { const v = Float32Array.from({ length: f * f }, Math.random); return (x, y) => { x *= f; y *= f; const i = Math.floor(x), j = Math.floor(y), s = t => t * t * (3 - 2 * t), a = s(x - i), c = s(y - j), at = (p, q) => v[(q % f) * f + p % f]; return ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - c) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * c) * b } };
+    const A = [kisi(4, .42), kisi(9, .28), kisi(20, .18), kisi(48, .12)], B = [kisi(7, .35), kisi(24, .3), kisi(64, .35)]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = (j * N + i) * 4, f = L => L.reduce((t, k) => t + k(i / N, j / N), 0); o[q] = f(A) * 255; o[q + 1] = f(B) * 255; o[q + 3] = 255 }
+    const t = new T.DataTexture(o, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; G.kotor.value = t }
+  // Peta AO (merah) dan kekasaran (hijau) dari gambar yang sama: celah gelap dan kasar, permukaan yang keinjak lebih licin
+  const orm = (src, kasar, k = 1.6) => { const n = src.width, h = src.height, kecil = document.createElement('canvas'); kecil.width = n / 8; kecil.height = h / 8; const x = kecil.getContext('2d'); x.drawImage(src, 0, 0, n / 8, h / 8); const c = document.createElement('canvas'); c.width = n; c.height = h; const y = c.getContext('2d', { willReadFrequently: true }); y.drawImage(kecil, 0, 0, n, h); const B = y.getImageData(0, 0, n, h), a = src.getContext('2d').getImageData(0, 0, n, h).data, b = B.data; for (let i = 0; i < b.length; i += 4) { const s = (a[i] + a[i + 1]) / 2, m = (b[i] + b[i + 1]) / 2; b[i] = clamp(255 - Math.max(0, m - s) * k * 2.2, 40, 255); b[i + 1] = clamp((kasar - (s - m) / 255 * .8) * 255, 30, 255); b[i + 2] = 0 } y.putImageData(B, 0, 0); return tex(c, { data: true }) };
+
   // ---------------------------------------------------------------- Jalan. Satu gambar = lebar jalan (7,6 m) x 7,6 m
   const cracks = (c, w, h, n) => { c.lineCap = 'round'; for (let i = 0; i < n; i++) { let x = rnd(w), y = rnd(h), a = rnd(6.28); c.strokeStyle = `rgba(20,18,18,${rnd(.25, .6)})`; c.lineWidth = rnd(.8, 2); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 14; k++) { a += rnd(-.7, .7); x += Math.cos(a) * 14; y += Math.sin(a) * 14; c.lineTo(x, y) } c.stroke() } };
   const asphalt = (base, lines) => canvas(1024, 1024, (c, w, h) => {
@@ -73,8 +157,8 @@ export function buatBahan(FINE, aniso) {
     for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const v = rnd(-16, 14); c.fillStyle = `rgb(${128 + v},${122 + v},${115 + v})`; c.beginPath(); c.roundRect(i * 64 + 2, j * 64 + 2, 60, 60, 7); c.fill() }
     stain(c, w, h, 40, .16); speck(c, w, h, 15000, .16);
   });
-  const ground = (c, k, rough) => new T.MeshStandardMaterial({ map: tex(c), normalMap: normal(c, k), roughness: rough, metalness: 0, envMapIntensity: .7 });
-  const jalan = { kampung: ground(blocks, 5, .88), sudirman: ground(asphalt('#595759', (c, w, h) => { c.fillStyle = 'rgba(150,52,44,.62)'; c.fillRect(0, 0, w / 3, h); dash(c, w, h); }), 4, .86), kotatua: ground(cobble, 6, .8), pasar: ground(asphalt('#605c59', dash), 4, .9) };
+  const ground = (c, k, rough, jenis = 'jalan') => { const o = FINE > .6 ? orm(c, rough) : null; return tempel(new T.MeshStandardMaterial({ map: tex(c), normalMap: normal(c, k), roughnessMap: FINE > .6 ? o : null, aoMap: FINE > .6 ? o : null, aoMapIntensity: 1.2, roughness: FINE > .6 ? 1 : rough, metalness: 0, envMapIntensity: .7 }), { basah: jenis }) };
+  const jalan = { kampung: ground(blocks, 8, .86), sudirman: ground(asphalt('#595759', (c, w, h) => { c.fillStyle = 'rgba(150,52,44,.62)'; c.fillRect(0, 0, w / 3, h); dash(c, w, h); }), 6, .84), kotatua: ground(cobble, 9, .74), pasar: ground(asphalt('#605c59', dash), 4, .9) };
 
   const paving = canvas(512, 512, (c, w, h) => {        // trotoar plus ubin kuning buat tunanetra
     c.fillStyle = '#8d8780'; c.fillRect(0, 0, w, h);
@@ -92,13 +176,14 @@ export function buatBahan(FINE, aniso) {
   // ---------------------------------------------------------------- Tampak depan bangunan: gambar siang + gambar lampu malam
   const facade = (w, h, draw) => {
     const day = canvas(w, h, c => draw(c, false)), lit = canvas(w, h, c => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); draw(c, true) }, FINE * .5);
-    return new T.MeshStandardMaterial({ map: tex(day), emissiveMap: tex(lit), emissive: 0xffffff, emissiveIntensity: 0, roughness: .85, vertexColors: true });
+    const semua = canvas(w, h, c => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); draw(c, true, true) }, FINE * .5), x = semua.getContext('2d'), I = x.getImageData(0, 0, semua.width, semua.height); for (let i = 0; i < I.data.length; i += 4) { const k = I.data[i] > 90 ? 1 : 0; I.data[i] = 0; I.data[i + 1] = k ? 26 : 226; I.data[i + 2] = k ? 90 : 0 } x.putImageData(I, 0, 0); const kr = tex(semua, { data: true });
+    const m = new T.MeshStandardMaterial({ map: tex(day), emissiveMap: tex(lit), emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: kr, metalnessMap: kr, metalness: 1, roughness: 1, normalMap: FINE > .6 ? normal(day, 5) : null, vertexColors: true }); return RINGAN ? m : tempel(m, { debu: .55 });
   };
   const seed = Array.from({ length: 400 }, Math.random), warm = ['#ffdf9e', '#ffd07a', '#fff1cf', '#cfe6ff'];
   const F = {
-    ruko: facade(1024, 1024, (c, night) => {            // 4 x 4 petak, satu petak 3 x 3 m
+    ruko: facade(1024, 1024, (c, night, all) => {       // 4 x 4 petak, satu petak 3 x 3 m
       if (!night) { c.fillStyle = '#e6e2da'; c.fillRect(0, 0, 1024, 1024); c.globalAlpha = .8; stain(c, 1024, 1024, 50, .1, '60,50,35'); c.globalAlpha = 1 }
-      for (let i = 0; i < 16; i++) { const x = (i % 4) * 256, y = (i >> 2) * 256, s = seed[i], on = seed[i + 30] < .5;
+      for (let i = 0; i < 16; i++) { const x = (i % 4) * 256, y = (i >> 2) * 256, s = seed[i], on = all || seed[i + 30] < .5;
         if (night) { if (on) { c.fillStyle = warm[i % 4]; c.fillRect(x + 44, y + 58, 168, 118) } if (on) { c.fillStyle = '#0008'; c.fillRect(x + 124, y + 58, 8, 118); if (s < .4) c.fillRect(x + 44, y + 58, 50, 118) } continue }
         c.fillStyle = '#0002'; c.fillRect(x, y + 244, 256, 12); c.fillStyle = '#c9c3b6'; c.fillRect(x, y + 238, 256, 8);
         c.fillStyle = '#0003'; c.fillRect(x + 38, y + 56, 184, 132); c.fillStyle = s < .5 ? '#f4f1ea' : '#6d5540'; c.fillRect(x + 36, y + 50, 184, 134);
@@ -108,23 +193,23 @@ export function buatBahan(FINE, aniso) {
         if (s > .55) { c.fillStyle = '#0003'; c.fillRect(x + 74, y + 200, 84, 38); c.fillStyle = '#f2f2ee'; c.fillRect(x + 70, y + 194, 84, 40); c.fillStyle = '#9a9a96'; c.beginPath(); c.arc(x + 98, y + 214, 15, 0, 7); c.fill(); c.fillStyle = '#6b4a2c33'; c.fillRect(x + 80, y + 234, 5, 22) }
       }
     }),
-    kaca: facade(1024, 1024, (c, night) => {            // gedung kaca: 16 x 16 panel, satu panel 1,5 x 1,9 m
+    kaca: facade(1024, 1024, (c, night, all) => {       // gedung kaca: 16 x 16 panel, satu panel 1,5 x 1,9 m
       const g = c.createLinearGradient(0, 0, 1024, 1024); g.addColorStop(0, '#9fc3dc'); g.addColorStop(.5, '#6f97b5'); g.addColorStop(1, '#8fb4cc'); if (!night) { c.fillStyle = g; c.fillRect(0, 0, 1024, 1024) }
-      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const s = seed[(j * 16 + i) % 397], f = seed[(j * 7 + 90) % 397]; if (night) { if (s < .2 + f * .4) { c.globalAlpha = .45 + s; c.fillStyle = f < .5 ? '#ffe6b4' : '#dcebff'; c.fillRect(i * 64 + 4, j * 64 + 14, 56, 40); c.globalAlpha = 1 } continue } c.fillStyle = `rgba(${s < .5 ? '20,40,60' : '235,248,255'},${s * .28})`; c.fillRect(i * 64, j * 64, 64, 64); c.fillStyle = '#2f4354aa'; c.fillRect(i * 64, j * 64 + 54, 64, 10); c.fillStyle = '#e4edf288'; c.fillRect(i * 64, j * 64, 3, 64) }
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const s = seed[(j * 16 + i) % 397], f = seed[(j * 7 + 90) % 397]; if (night) { if (all || s < .2 + f * .4) { c.globalAlpha = .45 + s; c.fillStyle = f < .5 ? '#ffe6b4' : '#dcebff'; c.fillRect(i * 64 + 4, j * 64 + 14, 56, 40); c.globalAlpha = 1 } continue } c.fillStyle = `rgba(${s < .5 ? '20,40,60' : '235,248,255'},${s * .28})`; c.fillRect(i * 64, j * 64, 64, 64); c.fillStyle = '#2f4354aa'; c.fillRect(i * 64, j * 64 + 54, 64, 10); c.fillStyle = '#e4edf288'; c.fillRect(i * 64, j * 64, 3, 64) }
     }),
-    beton: facade(1024, 1024, (c, night) => {           // apartemen dan kantor lama
+    beton: facade(1024, 1024, (c, night, all) => {      // apartemen dan kantor lama
       if (!night) { c.fillStyle = '#d9d6cf'; c.fillRect(0, 0, 1024, 1024); stain(c, 1024, 1024, 40, .09) }
-      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const s = seed[(j * 8 + i + 100) % 397], x = i * 128, y = j * 128; if (night) { if (s < .42) { c.fillStyle = warm[(i + j) % 4]; c.fillRect(x + 18, y + 26, 92, 60) } continue } c.fillStyle = '#0002'; c.fillRect(x, y + 112, 128, 10); c.fillStyle = '#4c5a64'; c.fillRect(x + 18, y + 26, 92, 60); c.fillStyle = '#8fa6b566'; c.fillRect(x + 18, y + 26, 92, 22); c.fillStyle = '#eceae4'; c.fillRect(x + 60, y + 26, 6, 60); c.fillRect(x + 10, y + 88, 108, 8) }
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const s = seed[(j * 8 + i + 100) % 397], x = i * 128, y = j * 128; if (night) { if (all || s < .42) { c.fillStyle = warm[(i + j) % 4]; c.fillRect(x + 18, y + 26, 92, 60) } continue } c.fillStyle = '#0002'; c.fillRect(x, y + 112, 128, 10); c.fillStyle = '#4c5a64'; c.fillRect(x + 18, y + 26, 92, 60); c.fillStyle = '#8fa6b566'; c.fillRect(x + 18, y + 26, 92, 22); c.fillStyle = '#eceae4'; c.fillRect(x + 60, y + 26, 6, 60); c.fillRect(x + 10, y + 88, 108, 8) }
     }),
-    kolonial: facade(1024, 1024, (c, night) => {        // Kota Tua: 4 x 2 petak, satu petak 3 x 5 m
+    kolonial: facade(1024, 1024, (c, night, all) => {   // Kota Tua: 4 x 2 petak, satu petak 3 x 5 m
       if (!night) { c.fillStyle = '#f1ebdc'; c.fillRect(0, 0, 1024, 1024); stain(c, 1024, 1024, 60, .1, '90,70,40') }
       const arch = (x, y, w, h) => { c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w / 2); c.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); c.lineTo(x + w, y + h); c.closePath(); c.fill() };
-      for (let i = 0; i < 8; i++) { const x = (i % 4) * 256, y = (i >> 2) * 512; if (night) { if (seed[i + 60] < .62) { c.fillStyle = '#ffcf82'; arch(x + 62, y + 96, 132, 304) } c.fillStyle = '#000'; c.fillRect(x + 122, y + 96, 12, 310); for (let k = 0; k < 4; k++) c.fillRect(x + 60, y + 180 + k * 60, 140, 7); continue }
+      for (let i = 0; i < 8; i++) { const x = (i % 4) * 256, y = (i >> 2) * 512; if (night) { if (all || seed[i + 60] < .62) { c.fillStyle = '#ffcf82'; arch(x + 62, y + 96, 132, 304) } c.fillStyle = '#000'; c.fillRect(x + 122, y + 96, 12, 310); for (let k = 0; k < 4; k++) c.fillRect(x + 60, y + 180 + k * 60, 140, 7); continue }
         c.fillStyle = '#d6c9ad'; c.fillRect(x, y + 488, 256, 24); c.fillStyle = '#fffaf0'; c.fillRect(x, y + 478, 256, 12); c.fillStyle = '#e2d8c2'; c.fillRect(x, y, 22, 512); c.fillStyle = '#fffaf0'; arch(x + 48, y + 80, 160, 332); c.fillStyle = '#35424a'; arch(x + 62, y + 96, 132, 304);
         c.fillStyle = '#2f5d4a'; c.fillRect(x + 62, y + 166, 30, 234); c.fillRect(x + 164, y + 166, 30, 234); c.fillStyle = '#0003'; for (let k = 0; k < 18; k++) { c.fillRect(x + 64, y + 172 + k * 13, 26, 5); c.fillRect(x + 166, y + 172 + k * 13, 26, 5) } c.fillStyle = '#efe7d4'; c.fillRect(x + 122, y + 96, 12, 304); for (let k = 0; k < 4; k++) c.fillRect(x + 62, y + 180 + k * 60, 132, 7); c.fillStyle = '#fffaf0'; c.fillRect(x + 40, y + 402, 176, 16) }
     }),
   };
-  Object.assign(F.kaca, { roughness: .16, metalness: .55, envMapIntensity: 1.3 });
+  Object.assign(F.kaca, { envMapIntensity: 1.35 });
 
   // ---------------------------------------------------------------- Papan nama dan spanduk, semua di satu gambar. Kotaknya 512 x 128
   const SIGN = [
@@ -147,19 +232,43 @@ export function buatBahan(FINE, aniso) {
   }));
   const signTex = tex(signs, { clamp: true }), papan = new T.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: 0xffffff, emissiveIntensity: 0, roughness: .6, side: T.DoubleSide });
 
+  // ---------------------------------------------------------------- Tempelan (decal): stiker, poster, coretan, karat, daun kering, tutup got. 4 x 4 petak
+  const TEMPEL = ['plat', 'selamat', 'doaibu', 'rem', 'konser', 'kost', 'sedot', 'dicari', 'jkt', 'coret', 'karat', 'kelupas', 'got', 'daunkering', 'oli', 'gelap'];
+  const stk = canvas(1024, 1024, c => {
+    const P = (n, f) => { const i = TEMPEL.indexOf(n); c.save(); c.translate(i % 4 * 256, (i >> 2) * 256); c.beginPath(); c.rect(2, 2, 252, 252); c.clip(); f(); c.restore() }, tulis = (t, y, s, col, font = '800 {}px Rubik', max = 224) => { c.textAlign = 'center'; c.textBaseline = 'middle'; do c.font = font.replace('{}', s--) + ', sans-serif'; while (c.measureText(t).width > max); c.fillStyle = col; c.fillText(t, 128, y) }, kertas = (col, x = 14, y = 8, w = 228, h = 240) => { c.fillStyle = col; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y + 4); c.lineTo(x + w - 3, y + h - 22); c.lineTo(x + w - 26, y + h); c.lineTo(x + 4, y + h - 3); c.fill() }, tua = () => { c.globalCompositeOperation = 'source-atop'; stain(c, 256, 256, 9, .3, '70,50,30'); c.globalCompositeOperation = 'source-over' };
+    P('plat', () => { c.fillStyle = '#f3f3ee'; c.beginPath(); c.roundRect(6, 6, 244, 244, 18); c.fill(); c.lineWidth = 8; c.strokeStyle = '#17181a'; c.strokeRect(14, 14, 228, 228); tulis('B 1922 KCG', 116, 60, '#141414'); c.save(); c.scale(1, .8); tulis('07 · 29', 262, 44, '#141414'); c.restore(); tua() });
+    P('selamat', () => { c.fillStyle = '#ffd21f'; c.beginPath(); c.roundRect(4, 60, 248, 136, 22); c.fill(); tulis('UTAMAKAN', 104, 52, '#c11'); tulis('SELAMAT', 158, 56, '#111'); tua() });
+    P('doaibu', () => { tulis('Doa Ibu', 128, 74, '#fff', '400 {}px Chango') }); P('rem', () => { c.fillStyle = '#d4181f'; c.fillRect(4, 74, 248, 108); tulis('JAGA JARAK', 112, 50, '#fff'); tulis('gw lagi dikejar', 156, 30, '#ffe14d'); tua() });
+    P('konser', () => { kertas('#e0218a'); tulis('KONSER', 54, 54, '#ffe14d', '400 {}px Chango'); tulis('DANGDUT', 104, 50, '#fff', '400 {}px Chango'); c.fillStyle = '#ffd21f'; c.beginPath(); c.arc(128, 164, 34, 0, 7); c.fill(); tulis('GRATIS', 164, 20, '#111'); tulis('malam minggu', 222, 22, '#fff'); tua() });
+    P('kost', () => { kertas('#fbfbf4'); tulis('KOST', 60, 74, '#1d3f8f'); tulis('KOSONG', 122, 58, '#d11'); tulis('bebas haters', 178, 28, '#222'); tulis('tanya warung', 214, 26, '#222'); tua() }); P('sedot', () => { kertas('#ffe23a', 14, 40, 228, 176); tulis('SEDOT WC', 100, 54, '#d11'); tulis('24 JAM', 154, 46, '#111'); tua() });
+    P('dicari', () => { kertas('#efe3c4'); tulis('DICARI', 46, 54, '#3a2413', '400 {}px Chango'); c.fillStyle = '#6b5136'; c.fillRect(74, 78, 108, 98); c.fillStyle = '#efe3c4'; c.beginPath(); c.arc(128, 116, 22, 0, 7); c.fill(); c.beginPath(); c.arc(128, 184, 42, Math.PI, 0); c.fill(); tulis('cowok kelewat', 196, 25, '#3a2413'); tulis('ganteng', 222, 25, '#3a2413'); tua() });
+    const semprot = (t, y, s, a, b) => { c.save(); c.translate(128, y); c.rotate(-.1); c.font = `400 ${s}px Chango, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.shadowColor = b; c.shadowBlur = 9; c.lineWidth = 13; c.strokeStyle = b; c.strokeText(t, 0, 0); c.shadowBlur = 0; c.fillStyle = a; c.fillText(t, 0, 0); c.fillStyle = b; for (let i = 0; i < 6; i++) c.fillRect(rnd(-90, 90), s * .3, 3, rnd(20, 62)); c.restore() }; P('jkt', () => semprot('JKT', 116, 100, '#38c6e8', '#152a6a')); P('coret', () => semprot('OYEN', 112, 78, '#ffb21f', '#7a1030'));
+    P('karat', () => { for (let i = 0; i < 30; i++) { const x = rnd(16, 240), l = rnd(40, 230), w = rnd(4, 20), g = c.createLinearGradient(0, 10, 0, 10 + l); g.addColorStop(0, `rgba(${rnd(96, 140) | 0},${rnd(44, 66) | 0},18,${rnd(.3, .75)})`); g.addColorStop(1, 'rgba(90,40,14,0)'); c.fillStyle = g; c.fillRect(x - w / 2, 10, w, l) } });
+    P('kelupas', () => { const L = (n, r0, col) => { c.fillStyle = col; for (const [x, y, r] of n) { c.beginPath(); for (let i = 0; i <= 16; i++) { const a = i / 16 * 6.283, q = (r + r0) * (.72 + .28 * Math.sin(i * 2.7 + x) + rnd(.12)); c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * .8) } c.fill() } }, n = [[118, 120, 72], [176, 176, 40], [70, 190, 28], [190, 72, 22]]; L(n, 9, '#efe9dc'); L(n, 0, '#8e8478'); c.globalCompositeOperation = 'source-atop'; for (let j = 0; j < 14; j++) for (let i = -1; i < 7; i++) if (Math.random() < .8 && (i - 2.6) ** 2 + (j - 6.5) ** 2 / 4 < 5) { c.fillStyle = `rgb(${rnd(140, 172) | 0},${rnd(72, 92) | 0},${rnd(50, 64) | 0})`; c.fillRect(i * 42 + (j % 2) * 21 + 2, j * 18 + 2, 38, 14) } c.globalCompositeOperation = 'source-over' });
+    P('got', () => { const g = c.createRadialGradient(128, 128, 90, 128, 128, 126); g.addColorStop(0, '#0008'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); c.fillStyle = '#3d3b3a'; c.beginPath(); c.arc(128, 128, 104, 0, 7); c.fill(); c.strokeStyle = '#7b7671'; c.lineWidth = 7; c.stroke(); c.fillStyle = '#66625d'; for (let i = -5; i < 6; i++) for (let j = -5; j < 6; j++) if (i * i + j * j < 26) c.fillRect(120 + i * 17, 120 + j * 17, 12, 12); tulis('DKI', 128, 34, '#c9c3ba') });
+    P('daunkering', () => { for (let i = 0; i < 26; i++) { c.save(); c.translate(rnd(20, 236), rnd(20, 236)); c.rotate(rnd(6.28)); c.fillStyle = '#0005'; c.beginPath(); c.ellipse(2, 4, 13, 6, 0, 0, 7); c.fill(); c.fillStyle = pick(['#a8672a', '#c08a2e', '#7d5a24', '#8f9a35', '#b5491f']); c.beginPath(); c.ellipse(0, 0, rnd(9, 15), rnd(4, 7), 0, 0, 7); c.fill(); c.strokeStyle = '#0004'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(13, 0); c.stroke(); c.restore() } });
+    P('oli', () => { for (let i = 0; i < 16; i++) { const x = rnd(70, 186), y = rnd(60, 196), r = rnd(16, 58), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(12,11,12,.42)'); g.addColorStop(1, 'rgba(12,11,12,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256) } });
+    P('gelap', () => { const g = c.createLinearGradient(0, 0, 256, 0); g.addColorStop(.01, 'rgba(8,8,12,.72)'); g.addColorStop(.35, 'rgba(8,8,12,.3)'); g.addColorStop(1, 'rgba(8,8,12,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256) });
+  }, Math.max(FINE, .75));
+
   // ---------------------------------------------------------------- Daun
   const leaf = canvas(256, 256, c => { for (let i = 0; i < 230; i++) { const a = rnd(6.28), r = Math.sqrt(Math.random()) * 104, g = rnd(80, 155); c.save(); c.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); c.rotate(rnd(6.28)); c.fillStyle = `rgb(${g * .55 | 0},${g | 0},${g * .32 | 0})`; c.beginPath(); c.ellipse(0, 0, rnd(9, 17), rnd(4, 7), 0, 0, 7); c.fill(); c.restore() } }, 1);
   const frond = canvas(256, 64, c => { c.strokeStyle = '#6d8a3a'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 32); c.lineTo(250, 32); c.stroke(); for (let i = 0; i < 46; i++) { const x = 8 + i * 5.2, l = 28 * Math.sin(Math.PI * (.12 + i / 52)); for (const s of [-1, 1]) { c.strokeStyle = `rgb(${rnd(50, 90)},${rnd(105, 150)},${rnd(35, 60)})`; c.lineWidth = 3.4; c.beginPath(); c.moveTo(x, 32); c.lineTo(x + 14, 32 + s * l); c.stroke() } } }, 1);
   const M = {
     jalan, dinding: F,
-    trotoar: ground(paving, 4, .9), semen: new T.MeshStandardMaterial({ map: tex(plaster), roughness: .92, vertexColors: true }),
+    trotoar: ground(paving, 5, .9, 'trotoar'), semen: new T.MeshStandardMaterial({ map: tex(plaster), roughness: .92, vertexColors: true }),
+    tempelan: new T.MeshStandardMaterial({ map: tex(stk, { clamp: true }), transparent: true, depthWrite: false, roughness: .82, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }),
     genteng: new T.MeshStandardMaterial({ map: tex(tiles), normalMap: normal(tiles, 5), roughness: .85, vertexColors: true, side: T.DoubleSide }),
-    cat: new T.MeshStandardMaterial({ roughness: .62, vertexColors: true }), kilap: new T.MeshPhysicalMaterial({ roughness: .3, metalness: .05, clearcoat: FINE > .6 ? .8 : 0, clearcoatRoughness: .12, vertexColors: true, envMapIntensity: 1.1 }),
+    cat: new T.MeshStandardMaterial({ roughness: .62, vertexColors: true }), kilap: new T.MeshPhysicalMaterial({ roughness: .3, metalness: .05, clearcoat: FINE > .6 ? 1 : 0, clearcoatRoughness: .05, vertexColors: true, envMapIntensity: 1.35 }),
     kain: new T.MeshStandardMaterial({ roughness: .95, vertexColors: true, side: T.DoubleSide }), logam: new T.MeshStandardMaterial({ roughness: .35, metalness: .8, vertexColors: true }),
-    kaca: new T.MeshStandardMaterial({ color: 0x1d2a33, roughness: .08, metalness: .4, envMapIntensity: 1.5 }), nyala: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), papan,
+    kaca: new T.MeshStandardMaterial({ color: 0x1d2a33, roughness: .05, metalness: .55, envMapIntensity: 1.9 }), nyala: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), papan,
     daun: new T.MeshStandardMaterial({ map: tex(leaf), alphaTest: .4, roughness: .9, side: T.DoubleSide, vertexColors: true }), palem: new T.MeshStandardMaterial({ map: tex(frond, { clamp: true }), alphaTest: .4, roughness: .85, side: T.DoubleSide, vertexColors: true }),
-    kabel: new T.MeshBasicMaterial({ color: 0x17171a }), air: new T.MeshStandardMaterial({ color: 0x3a3733, roughness: .03, metalness: .65, transparent: true, opacity: .8, envMapIntensity: 1.6, depthWrite: false }),
+    kabel: new T.MeshBasicMaterial({ color: 0x17171a }), air: tempel(new T.MeshStandardMaterial({ color: 0x5a544c, roughness: .03, transparent: true, opacity: .93, envMapIntensity: .6, depthWrite: false }), { basah: 'air' }),
   };
+  M.beling = new T.MeshStandardMaterial({ color: 0xcfe2ea, roughness: .05, metalness: .2, transparent: true, opacity: .22, envMapIntensity: 2.4, depthWrite: false });
+  // Jemuran dan bendera nebeng material kain biar nggak nambah gambar. Yang goyang ditandain lewat uv, kain biasa uv-nya (0, 1) = diam
+  M.jemur = { uv: a => { for (let i = 0; i < a.count; i++) a.setX(i, 0) } }; M.kibar = { uv: a => { for (let i = 0; i < a.count; i++) a.setY(i, 1) } }; tempel(M.kain, { goyang: 'kain' }); tempel(M.daun, { goyang: 'daun' }); tempel(M.palem, { goyang: 'daun' });
+  tempel(M.kilap, { debu: .6 }); tempel(M.cat, { debu: .7 }); if (!RINGAN) tempel(M.semen, { debu: .6 }); tempel(M.logam, { debu: .7 });
   // Lingkaran cahaya lampu jalan di aspal, cuma keliatan malam
   const glow = canvas(128, 128, c => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#ffd9a0'); g.addColorStop(.35, '#a8763a'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 128, 128) }, 1);
   M.cahaya = new T.MeshBasicMaterial({ map: tex(glow, { clamp: true }), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -168,15 +277,18 @@ export function buatBahan(FINE, aniso) {
   const C = new T.Color(), m4 = new T.Matrix4(), eu = new T.Euler(), qu = new T.Quaternion(), one = new T.Vector3(1, 1, 1);
   const potong = new TessellateModifier(5, 14), lentur = g => { g.computeBoundingBox(); const b = g.boundingBox; if (b.max.z - b.min.z < 6 || b.min.y > 1 || b.max.y - b.min.y > .7) return g; const h = potong.modify(g); return g.index ? mergeVertices(h) : h };
   class Susun {
-    parts = new Map();
+    parts = new Map(); constructor(halus = false) { this.halus = halus }              // halus = pinggiran serong, buat benda yang dilihat dari dekat
     add(mat, g, p = [0, 0, 0], col = '#fff', r = [0, 0, 0]) {
       if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m4.compose(new T.Vector3(...p), qu.setFromEuler(eu.set(...r)), one));
       const n = g.attributes.position.count; if (!g.attributes.color) { C.set(col); const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b } g.setAttribute('color', new T.BufferAttribute(a, 3)) }
       if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
-      g.morphAttributes = {}; if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat).push(g); return this;
+      g.morphAttributes = {}; if (mat.uv) { mat.uv(g.attributes.uv); mat = M.kain } else if (mat === M.kain) { const u = g.attributes.uv; for (let i = 0; i < n; i++) u.setXY(i, 0, 1) } if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat).push(g); return this;
     }
-    box(mat, s, p, col, r) { return this.add(mat, new T.BoxGeometry(...s), p, col, r) }
+    box(mat, s, p, col, r) { const k = Math.min(...s); return this.add(mat, this.halus && FINE > .6 && k > .035 && mat !== M.nyala ? kotakSerong(s, Math.min(.04, k * .25)) : new T.BoxGeometry(...s), p, col, r) }
+    decal(name, w, h, p, r = [0, 0, 0]) { const g = new T.PlaneGeometry(w, h), uv = g.attributes.uv, i = TEMPEL.indexOf(name); for (let k = 0; k < 4; k++) uv.setXY(k, (i % 4 + .01 + uv.getX(k) * .98) / 4, 1 - ((i >> 2) + 1 - .01 - uv.getY(k) * .98) / 4); return this.add(M.tempelan, g, p, '#fff', r) }
+    // Rampingin bagian atas: makin tinggi makin sempit, kayak bodi mobil asli
+    ramping(y0, k, x0 = 0) { for (const l of this.parts.values()) for (const g of l) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > y0) p.setX(i, x0 + (p.getX(i) - x0) * (1 - (y - y0) * k)) } } return this }
     // Kotak yang gambarnya ngikutin ukuran asli: u meter dan v meter per satu gambar
     wall(mat, s, p, col, u, v = u, shift = 0) {
       const g = new T.BoxGeometry(...s), uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) { const w = Math.abs(n.getX(i)) > .5 ? s[2] : s[0], h = Math.abs(n.getY(i)) > .5 ? s[2] : s[1]; uv.setXY(i, uv.getX(i) * w / u + shift, Math.abs(n.getY(i)) > .5 ? .001 : uv.getY(i) * h / v) } return this.add(mat, g, p, col);
@@ -185,10 +297,10 @@ export function buatBahan(FINE, aniso) {
     ball(mat, a, p, col, s = [1, 1, 1], seg = 12) { const g = new T.SphereGeometry(a, seg, Math.ceil(seg * .7)); g.scale(...s); return this.add(mat, g, p, col) }
     sign(name, w, h, p, ry = 0, rx = 0) { const g = new T.PlaneGeometry(w, h), uv = g.attributes.uv, i = at[name] ?? 0; for (let k = 0; k < 4; k++) uv.setXY(k, ((i % 4) + .004 + uv.getX(k) * .992) / 4, 1 - ((i >> 2) + 1 - .01 - uv.getY(k) * .98) / 8); return this.add(papan, g, p, '#fff', [rx, ry, 0]) }
     // Profil samping (z, y) yang ditebelin ke arah x
-    slab(mat, pts, w, p, col, bevel = .04) { const s = new T.Shape(pts.map(q => new T.Vector2(...q))), g = new T.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 }); g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(Math.PI / 2); return this.add(mat, g, p, col) }
+    slab(mat, pts, w, p, col, bevel = .04) { const s = new T.Shape((this.halus && bevel > .03 ? bulatin(pts, FINE > .6 ? [0, .33, .67, 1] : [0, .5, 1]) : pts).map(q => new T.Vector2(...q))); let g = new T.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: this.halus && FINE > .6 ? 3 : 2, curveSegments: 6 }); if (this.halus) g = halusin(g); g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(Math.PI / 2); return this.add(mat, g, p, col) }
     line(a, b, sag, r = .018) { const m = a.map((q, i) => (q + b[i]) / 2); m[1] -= sag * 2; return this.add(M.kabel, new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(...a), new T.Vector3(...m), new T.Vector3(...b)), 8, r, 3)) }
     // Bidang panjang dipotong-potong biar ikut melengkung bareng dunia. Kalau nggak, jalannya kaku dan benda di atasnya kelihatan ngambang
-    build(shadow = true) { const g = new T.Group(); for (const [mat, list] of this.parts) { const q = mergeGeometries(list.map(lentur)), o = new T.Mesh(q, mat); q.computeBoundingSphere(); o.castShadow = shadow && ![M.nyala, M.cahaya, M.air, M.kabel].includes(mat) && !Object.values(jalan).includes(mat) && mat !== M.trotoar; o.receiveShadow = mat !== M.nyala && mat !== M.cahaya; g.add(o) } return g }
+    build(shadow = true) { const g = new T.Group(); for (const [mat, list] of this.parts) { const q = mergeGeometries(list.map(lentur)), o = new T.Mesh(q, mat); q.computeBoundingSphere(); o.castShadow = shadow && ![M.nyala, M.cahaya, M.air, M.kabel, M.tempelan, M.beling].includes(mat) && !Object.values(jalan).includes(mat) && mat !== M.trotoar; o.receiveShadow = mat !== M.nyala && mat !== M.cahaya; g.add(o) } return g }
   }
   return { M, Susun, at, canvas, tex };
 }
