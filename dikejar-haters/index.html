@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<!--
+  Game by JuliusB9
+  Mau ngedit atau pakai kode ini? Subscribe dulu buat support creator: https://youtube.com/@beone99
+  Aturan lengkap ada di ATURAN.md
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Dikejar haters</title>
+<meta name="claude:search" content="Game lari 3D tanpa akhir (endless runner) dengan latar Jakarta: kampung, Sudirman, dan Kota Tua, siang sampai malam. Pemain pindah jalur, lompat, dan guling menghindari gerobak, bajaj, dan bus sambil dikejar segerombolan haters. Mirip Subway Surfers.">
+<meta name="description" content="Game lari 3D di Jakarta: kabur dari gerombolan haters, lompatin polisi tidur, nyelip di antara bajaj dan gerobak, dari pagi sampai malam.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Rubik:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff;--merah:#e3202b;--kuning:#ffd52e;--biru:#1a3fae;--malam:#0d1430;--aman-b:max(18px,env(safe-area-inset-bottom));--aman-t:max(12px,env(safe-area-inset-top))}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#f2b98a;color:var(--ink);font:500 17px/1.45 Rubik,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+#skor{position:absolute;left:16px;top:var(--aman-t);font:400 34px/1 Chango,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-stroke:6px #101a3c;paint-order:stroke fill}
+#skor small{white-space:pre;display:flex;align-items:center;gap:6px;margin-top:9px;font:700 16px/1 Rubik,sans-serif;-webkit-text-stroke:4px #101a3c;paint-order:stroke fill}
+#skor small svg{width:17px;height:17px;fill:#ff4f7d;stroke:#101a3c;stroke-width:2.5;paint-order:stroke}
+#jam{position:absolute;left:16px;bottom:var(--aman-b);font-weight:700;font-size:15px;line-height:1.3;-webkit-text-stroke:4px #101a3c;paint-order:stroke fill}
+#jam b{display:block;font:400 21px/1.1 Chango,sans-serif;font-variant-numeric:tabular-nums}
+#alat{position:absolute;left:16px;top:calc(var(--aman-t) + 74px);display:grid;gap:8px;width:148px}
+#alat div{background:#101a3ccc;border-radius:8px;padding:6px 10px 8px;font-weight:700;font-size:14px;line-height:1.2}
+#alat i{display:block;height:6px;border-radius:3px;margin-top:5px;background:linear-gradient(90deg,var(--c) var(--p,100%),#fff3 0)}
+#seru{position:absolute;left:12px;right:12px;top:23%;text-align:center;font:400 clamp(26px,8.4vw,42px)/1.1 Chango,sans-serif;color:var(--kuning);-webkit-text-stroke:9px #101a3c;paint-order:stroke fill;opacity:0;transform:scale(.9);transition:opacity .18s,transform .18s}
+#seru.on{opacity:1;transform:none}#seru.bahaya{color:#ff5a4e}
+#bahaya{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 42%,#0000 52%,#d3101acc 118%)}
+nav{position:absolute;right:12px;top:var(--aman-t);display:flex;gap:8px}
+button{font:inherit;font-weight:700;color:#fff;cursor:pointer;min-height:44px;border:0;border-radius:8px;background:#101a3ccc;padding:8px 14px;pointer-events:auto;touch-action:manipulation}
+button:hover{background:#26357a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--kuning);outline-offset:3px}
+[aria-pressed=false]{text-decoration:line-through;opacity:.7}
+#mark{align-self:center;margin-right:4px;font-size:12px;line-height:1.2;text-align:right;opacity:.5;text-shadow:0 1px 4px #0008}#mark b{font-weight:700}
+@media(max-width:480px){#mark{font-size:11px}#mark b{display:block}}
+.kata{position:absolute;left:0;top:0;max-width:190px;padding:7px 12px;border-radius:12px;background:#fff;color:#151a2e;font-weight:700;font-size:14px;line-height:1.25;text-align:center;opacity:0;transition:opacity .2s;will-change:transform}
+.kata::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid #0000;border-top-color:#fff;border-bottom:0}
+.kata.on{opacity:1}
+#panel{position:fixed;inset:auto 0 0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:110px max(20px,calc(50vw - 300px)) max(22px,env(safe-area-inset-bottom));background:linear-gradient(#0d143000,#0d1430e0 34%,#0d1430)}
+#papan{display:inline-block;background:#fffdf4;border:solid;border-width:9px 0;border-color:var(--kuning) #0000 #189a4a;padding:6px 18px 10px;margin:0 0 12px;transform:rotate(-1.6deg);box-shadow:0 8px 22px #0006}
+h1{margin:0;font:400 clamp(33px,10vw,56px)/1 Chango,sans-serif;color:var(--merah);-webkit-text-stroke:8px #14141a;paint-order:stroke fill;text-wrap:balance}
+#panel p{margin:0 0 14px;max-width:36em;text-wrap:pretty}
+#angka{display:flex;gap:24px;margin:0 0 14px}#angka div{font-size:14px}#angka b{display:block;font:400 27px/1.1 Chango,sans-serif;font-variant-numeric:tabular-nums}
+#tombol{display:flex;flex-wrap:wrap;gap:10px}
+#go{background:var(--merah);font:400 21px/1 Chango,sans-serif;min-width:170px;min-height:56px}#go:hover{background:#ff3b45}#go:disabled{opacity:.7;cursor:default}
+#panel #kredit{font-size:13px;margin:14px 0 0;color:#c4cbe6}a{color:inherit}
+@media(min-aspect-ratio:1/1){#panel{inset:0 auto 0 0;width:min(54vw,620px);display:flex;flex-direction:column;justify-content:safe center;align-items:flex-start;padding:20px 60px 20px max(24px,4vw);background:linear-gradient(90deg,#0d1430f0,#0d1430c8 58%,#0d143000)}}
+@media(max-height:480px){#panel{padding-top:16px}h1{font-size:32px}#panel p{margin:0 0 8px;font-size:15px}#panel #kredit{display:none}}
+#support{width:min(400px,calc(100% - 32px));background:#141c42;color:#fff;border:0;border-radius:12px;padding:24px}#support::backdrop{background:#0d1430cc}#support h2{margin:0;font-size:26px;line-height:1.15}#support p{margin:10px 0 16px}#support a,#support button{display:block;width:100%;text-align:center;border-radius:8px;padding:13px;margin-top:10px;font-weight:700;text-decoration:none}#support a{background:#e3202b;color:#fff}
+#support button{background:#26357a}#support button:disabled{opacity:.5;cursor:default}
+@media(prefers-reduced-motion:reduce){#seru,.kata{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Arena lari"></canvas>
+<div id="hud" hidden>
+  <div id="bahaya"></div>
+  <div id="skor"><span>0</span><small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15 2 11.5 2 7.6 2 4.5 4.3 2.5 7 2.5c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.7 0 5 2 5 5.1C22 11.5 19 15 12 21z"/></svg><span id="hati">0</span></small></div>
+  <div id="alat"></div>
+  <div id="seru" role="status"></div>
+  <div id="kata"></div>
+  <div id="jam"><b>06.00</b><span>Pagi di Kampung Melayu</span></div>
+  <nav><span id="mark">Game by <b>JuliusB9</b></span><button id="suara" type="button" aria-pressed="true">Suara</button><button id="jeda" type="button">Jeda</button></nav>
+</div>
+<main id="panel">
+  <div id="papan"><h1 id="judul">Dikejar haters</h1></div>
+  <div id="angka" hidden></div>
+  <p id="pesan">Satu gerombolan haters ngejar lo keliling Jakarta. Jangan sampai ketangkep.</p>
+  <p id="cara">Geser jari ke kiri dan kanan buat pindah jalur, ke atas buat lompat, ke bawah buat guling. Di laptop pakai tombol panah.</p>
+  <div id="tombol"><button id="go" type="button" disabled>Memuat...</button><button id="musik" type="button">Musik: nyala</button><button id="grafis" type="button">Grafis: otomatis</button></div>
+  <p id="kredit">Musik: <a href="https://opengameart.org/content/funked-up" target="_blank" rel="noopener">Joth</a>, <a href="https://opengameart.org/content/fast-cheerful-punk-rock-lo-fi" target="_blank" rel="noopener">annandistance</a>, <a href="https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to" target="_blank" rel="noopener">Fupi</a>. Karakter haters: <a href="https://github.com/ammosu/open-characters" target="_blank" rel="noopener">Open Characters</a>. Gerakan: <a href="https://quaternius.com" target="_blank" rel="noopener">Quaternius</a>.</p>
+</main>
+
+<dialog id="support" aria-labelledby="supportTitle">
+  <h2 id="supportTitle">Support creator dulu yuk</h2>
+  <p>Lo udah main 5 kali di komputer sendiri. Subscribe dulu ke channel beone99, habis itu bebas main terus.</p>
+  <a id="subscribe" href="https://youtube.com/@beone99" target="_blank" rel="noopener">Subscribe di YouTube</a>
+  <button id="supported" type="button" disabled>Udah subscribe, main</button>
+</dialog>
+<script>
+// Ajakan support: muncul setelah 5 kali main, cuma di komputer yang buka game dari localhost atau langsung dari folder. Di HP nggak pernah muncul
+const support = {
+  free: 5,
+  local: location.protocol === 'file:' || /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)$/.test(location.hostname),
+  phone: matchMedia('(hover:none) and (pointer:coarse)').matches,
+  plays: 0, ok: false,
+  // true = harus nunggu dulu, dan game dilanjutin lewat next() setelah tombolnya ditekan
+  hold(next) {
+    if (!this.local || this.phone) return false;
+    try { this.plays = Math.max(this.plays, +localStorage.getItem('juliusb9-main') || 0); this.ok ||= localStorage.getItem('juliusb9-support') === 'ya' } catch {}
+    if (this.ok) return false;
+    if (this.plays < this.free) { this.plays++; try { localStorage.setItem('juliusb9-main', this.plays) } catch {} return false }
+    this.next = next; if (!this.box.open) this.box.showModal(); return true;
+  },
+  box: document.getElementById('support'),
+};
+{
+  const done = document.getElementById('supported');
+  for (const n of ['keydown', 'keyup']) support.box.addEventListener(n, e => { e.stopPropagation(); if (e.key === 'Escape') e.preventDefault() });
+  support.box.addEventListener('cancel', e => e.preventDefault());
+  for (const n of ['click', 'auxclick']) document.getElementById('subscribe').addEventListener(n, () => { done.disabled = false });
+  done.addEventListener('click', () => { support.ok = true; try { localStorage.setItem('juliusb9-support', 'ya') } catch {} support.box.close(); support.next?.() });
+}
+</script>
+
+<script type="module">
+const gagal = e => { console.error(e); const $ = i => document.getElementById(i); $('pesan').textContent = location.protocol === 'file:' ? 'Game ini nggak bisa dibuka langsung dari folder. Buka lewat link online atau server lokal ya.' : 'Gamenya gagal dimuat. Cek koneksi internet, lalu muat ulang halaman ini.'; $('cara').hidden = true; const g = $('go'); g.textContent = 'Muat ulang'; g.disabled = false; g.onclick = () => location.reload() };
+import('./js/main.js').then(m => m.mulai(support)).catch(gagal);
+</script>
+</body>
+</html>
