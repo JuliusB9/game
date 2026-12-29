@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+ven/
+.DS_Store
+*.log

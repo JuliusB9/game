@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!--
+  Mau ngedit atau pakai kode ini? Subscribe dulu buat support creator: https://youtube.com/@beone99
+  Aturan lengkap ada di ATURAN.md
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Motoran Sabang Merauke</title>
+<meta name="claude:search" content="Game motor 3D santai di browser dengan tampilan realistis: naik motor dari Sabang sampai Merauke lewat 13 etape. Gas otomatis, pemain belok, ngerem, menyalakan sein, menyalip, dan mampir ke bengkel. Air genangan menyiprat saat dilindas, sapi dan orang menyeberang, cuaca hujan berubah-ubah, radio lofi, sawah, kota, hutan, dan rumah adat. Realistic 3D motorcycle driving simulator, road trip game across Indonesia.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Oleo+Script:wght@400;700&family=Overpass:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/gaya.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-mode="muat">
+<canvas id="layar" tabindex="-1" aria-label="Pemandangan game"></canvas>
+<p id="muat"><span>Memanaskan motor... <b id="muat-p"></b></span></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <clipPath id="lengkung" clipPathUnits="objectBoundingBox"><path d="M0 .17C.16 .02 .34 0 .5 .055C.68 .115 .84 .1 1 .015V1H0Z"/></clipPath>
+  <linearGradient id="gJalan" x1="0" x2="1"><stop offset="0" stop-color="#ffe9b8"/><stop offset="1" stop-color="#ffc83d"/></linearGradient>
+  <linearGradient id="gLaju" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff1cf"/><stop offset=".6" stop-color="#ffc83d"/><stop offset="1" stop-color="#ff6a3c"/></linearGradient>
+</defs></svg>
+
+<main id="menu">
+  <header><h1>Motoran <span>Sabang Merauke</span></h1><p id="kemajuan">13 etape, dari ujung barat ke ujung timur</p></header>
+  <section id="panel" aria-label="Pilih etape">
+    <div id="alas"></div><div data-sulur id="hias-panel"></div>
+    <div id="peta"></div>
+    <div id="daftar" role="group" aria-label="Daftar etape"></div>
+    <div id="bawah">
+      <p id="rute"><b id="rute-n"></b><span id="rute-k"></span></p>
+      <div id="cat" role="group" aria-label="Warna motor"></div>
+      <button type="button" class="suara" aria-pressed="true">Suara nyala</button>
+      <button type="button" class="cuaca">Cuaca: Berubah-ubah</button>
+      <button type="button" id="gas"><span>Gas!</span></button>
+    </div>
+  </section>
+</main>
+
+<div id="hud">
+  <div id="jalur">
+    <div class="garis"><i id="h-isi"></i><i id="h-motor"></i></div>
+    <p><b id="h-dari"></b><span id="h-km"></span><b id="h-ke"></b></p>
+  </div>
+  <div id="kanan">
+    <button type="button" id="b-jeda" aria-label="Jeda"><i></i><i></i></button>
+    <div class="koin"><b id="h-tertib">100</b><span>Tertib</span></div>
+    <div class="koin"><b id="h-salip">0</b><span>Salip</span></div>
+  </div>
+  <p id="kabar" role="status"></p>
+  <aside id="kartu"><b id="kartu-j"></b><span id="kartu-t"></span></aside>
+  <div id="radio" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6.200c0-.9.6-1.600 1.500-1.800l7-1.500c1.200-.2 2.200.6 2.200 1.800v10.600"/><circle cx="6.300" cy="17.700" r="2.900"/><circle cx="17" cy="15.400" r="2.900"/></svg><p><b id="radio-j"></b><span id="radio-o"></span></p></div>
+  <p id="awas">Rem!</p>
+  <div id="meter" data-k="baik"><p><b id="h-v">0</b><span>km/jam</span></p><div class="garis"><i id="h-kondisi"></i></div><span id="h-kt">Motor 100%</span></div>
+  <div id="kontrol">
+    <button type="button" id="sein-ki" aria-label="Sein kiri"><svg viewBox="0 0 24 24"><path d="M10.6 5.2v3.4h8.2a2 2 0 0 1 2 2v2.8a2 2 0 0 1-2 2h-8.2v3.4c0 1-1.1 1.5-1.9.9L2.4 13.2a1.6 1.6 0 0 1 0-2.4l6.3-6.5c.8-.6 1.9-.1 1.9.9z"/></svg></button>
+    <button type="button" id="b-klakson" aria-label="Klakson">Tin!</button>
+    <button type="button" id="sein-ka" aria-label="Sein kanan"><svg viewBox="0 0 24 24"><path d="M13.4 5.2v3.4H5.2a2 2 0 0 0-2 2v2.8a2 2 0 0 0 2 2h8.2v3.4c0 1 1.1 1.5 1.9.9l6.3-6.5a1.6 1.6 0 0 0 0-2.4l-6.3-6.5c-.8-.6-1.9-.1-1.9.9z"/></svg></button>
+    <button type="button" id="b-ki" aria-label="Belok kiri"><svg viewBox="0 0 24 24"><path d="M15 5C11 7.5 8.5 9.8 7.6 12c.9 2.2 3.4 4.500 7.400 7"/></svg></button>
+    <button type="button" id="b-ka" aria-label="Belok kanan"><svg viewBox="0 0 24 24"><path d="M9 5c4 2.500 6.500 4.800 7.400 7-.9 2.200-3.400 4.500-7.400 7"/></svg></button>
+    <button type="button" id="b-rem"><span>Rem</span></button>
+  </div>
+  <p id="tuts"><kbd>A</kbd><kbd>D</kbd> belok <kbd>Spasi</kbd> rem <kbd>Q</kbd><kbd>E</kbd> sein <kbd>H</kbd> klakson <kbd>C</kbd> kamera</p>
+</div>
+
+<section id="jeda" class="lembar" hidden><div><div data-sulur></div><h2>Istirahat dulu</h2><button type="button" id="terus" class="utama">Lanjut jalan</button><div class="dua"><button type="button" id="kamera">Ganti kamera</button><button type="button" id="ulang">Ulang etape</button><button type="button" class="lagu">Lagu</button><button type="button" class="cuaca">Cuaca</button><button type="button" class="suara" aria-pressed="true">Suara nyala</button><button type="button" id="grafis">Grafis: Otomatis</button></div><button type="button" id="ke-peta">Kembali ke peta</button><p id="kredit">Model 3D: <a href="https://github.com/PandhuWibowo/asia-3d-assets" target="_blank" rel="noopener">Asia 3D Assets oleh PandhuWibowo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, disederhanakan dan diwarnai ulang). Orang: Microsoft Rocketbox (MIT). Gerak jalan: CMU mocap (mocap.cs.cmu.edu, NSF EIA-0196217). Tekstur dan langit: Poly Haven (CC0). Sapi oleh Lyndon Daniels, ayam oleh Čestmír Dammer (CC0). Lagu: Zane Little Music dan TAD (CC0).</p></div></section>
+<section id="hasil" class="lembar" hidden><div><div data-sulur></div><h2 id="hs-j"></h2><p id="hs-n"></p><div id="hs-p"></div><ul id="hs-b"></ul><p id="hs-s"></p><button type="button" id="lanjut" class="utama">Lanjut</button><div class="dua"><button type="button" id="hs-ulang">Ulang etape</button><button type="button" id="hs-peta">Lihat peta</button></div></div></section>
+<div id="tirai"><div data-roset></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

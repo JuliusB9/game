@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><script type="importmap">{"imports":{"three":"./npm/node_modules/three/build/three.module.js","three/addons/":"./npm/node_modules/three/examples/jsm/"}}</script><canvas id=c></canvas><script type=module>
+// Memotret rumpun rumput dan semak (Poly Haven, CC0) jadi kartu transparan
+import * as T from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const R=new T.WebGLRenderer({canvas:c,alpha:true,antialias:true,preserveDrawingBuffer:true}); R.setSize(512,512,false); R.setClearColor(0,0); const L=new GLTFLoader(), TL=new T.TextureLoader();
+const tex=(u,s)=>TL.loadAsync(u).then(t=>{ t.flipY=false; t.colorSpace=s?T.SRGBColorSpace:T.NoColorSpace; t.wrapS=t.wrapT=T.RepeatWrapping; return t; });
+async function bagian(x,dry){ const g=await L.loadAsync(`ph/mdl/${x}/${x}.gltf`), d=await tex(`ph/mdl/${x}/textures/${x}_${dry?'dry_diff':'diff'}_1k.jpg`,1), a=await tex(`ph/mdl/${x}/textures/${x}_alpha_1k.png`); const o={}; g.scene.traverse(m=>{ if (m.isMesh) { m.material=new T.MeshLambertMaterial({map:d,alphaMap:a,alphaTest:.45,side:T.DoubleSide}); o[m.name]=m; } }); return o; }
+let r=9; const ac=()=>(r=(r*16807)%2147483647)/2147483647;
+function foto(isi,w,h){ const S=new T.Scene(); S.add(new T.HemisphereLight(0xffffff,0x8a8f70,2.4)); const l=new T.DirectionalLight(0xfff8e8,1.5); l.position.set(.4,1,.8); S.add(l); for (const m of isi) S.add(m); const K=new T.OrthographicCamera(-w/2,w/2,h,0,-20,20); K.position.set(0,.603,5); K.rotation.set(-.12,0,0); R.render(S,K); return c.toDataURL('image/png'); }
+const sebar=(o,re,n,w,s0,s1,dz=.12)=>{ const k=Object.keys(o).filter(q=>re.test(q)), l=[]; for (let i=0;i<n;i++) { const m=o[k[ac()*k.length|0]].clone(), s=s0+ac()*(s1-s0), x=(ac()+ac()-1)*w; m.position.set(x,-.01,(ac()-.5)*dz); m.scale.setScalar(s*(1-.35*Math.abs(x/w))); m.rotation.set(0,ac()*6.3,-x*.5); l.push(m); } return l; };
+window.siap=(async()=>{ const g1=await bagian('grass_medium_01'),g2=await bagian('grass_medium_02'),k1=await bagian('grass_medium_01',1),k2=await bagian('grass_medium_02',1),pk=await bagian('fern_02'),s2=await bagian('shrub_02'),s4=await bagian('shrub_04'); const o=[];
+ o.push(foto(sebar(g1,/tall|mid|large/,46,.24,1.1,1.5),.72,.5)); o.push(foto(sebar(g2,/_[cde]/,30,.25,.9,1.25),.72,.5)); o.push(foto(sebar(k1,/tall|mid|large/,46,.24,1.1,1.5),.72,.5)); o.push(foto(sebar(k2,/_[cde]/,30,.25,.9,1.25),.72,.5));
+ const p=pk.fern_02_b||Object.values(pk)[0]; p.position.set(0,0,0); o.push(foto([p,...sebar(g1,/mid/,8,.3,1,1.4)],1.1,.6)); const ks=Object.keys(s2); console.log(ks.join()); o.push(foto(Array.from({length:22},(_,i)=>{ const m=s2[ks[[0,1,2,1,3][i%5]]].clone(); m.position.set((ac()+ac()-1)*.55,-.02,(ac()-.5)*.6); m.rotation.y=ac()*6.3; m.scale.setScalar(.75+ac()*.4); return m; }),2.3,1.75)); o.push(foto(sebar(s4,/./,90,.23,.7,2.2,.34).map(m=>{ m.scale.multiplyScalar(1-.45*Math.abs(m.position.x)/.23); return m; }),.78,.56));
+ return o; })();
+</script>
