@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!--
+  Game by JuliusB9
+  Mau ngedit atau pakai kode ini? Subscribe dulu buat support creator: https://youtube.com/@beone99
+  Aturan lengkap ada di ATURAN.md
+-->
 <html lang="id">
 <head>
 <meta charset="utf-8">
@@ -34,6 +39,7 @@ li canvas{width:46px;height:46px;flex:none}
 #go:hover{background:#cf352d}
 @media(max-width:420px){header{gap:8px;padding:12px}#lives svg{width:26px;height:26px}}
 @media(max-height:620px){#panel{top:64px;padding:12px 16px}h1{font-size:28px}#panel p{margin:4px 0 8px}li canvas{width:34px;height:34px}#go{min-height:46px}}
+#support{width:min(400px,calc(100% - 32px));background:var(--cream);color:var(--ink);border:5px solid var(--ink);border-radius:26px;padding:20px 22px 22px}#support::backdrop{background:#231c2499}#support h2{margin:0;font-size:26px;line-height:1.15}#support p{margin:10px 0 16px}#support a,#support button{display:grid;place-items:center;width:100%;min-height:52px;font-weight:600;font-size:18px;text-decoration:none}#support a{background:var(--red);color:#fff;border:4px solid var(--ink);border-radius:14px}#support a:focus-visible{outline:4px solid #2f74ff;outline-offset:3px}#support button{margin-top:10px}#support button:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -54,6 +60,37 @@ li canvas{width:46px;height:46px;flex:none}
   </ul>
   <button id="go" type="button">Main</button>
 </main>
+<dialog id="support" aria-labelledby="supportTitle">
+  <h2 id="supportTitle">Support creator dulu yuk</h2>
+  <p>Lo udah main 5 kali di komputer sendiri. Subscribe dulu ke channel beone99, habis itu bebas main terus.</p>
+  <a id="subscribe" href="https://youtube.com/@beone99" target="_blank" rel="noopener">Subscribe di YouTube</a>
+  <button id="supported" type="button" disabled>Udah subscribe, main</button>
+</dialog>
+<script>
+// Ajakan support: muncul setelah 5 kali main, cuma kalau game dibuka dari localhost atau langsung dari folder
+const support = {
+  free: 5,
+  local: location.protocol === 'file:' || /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)$/.test(location.hostname),
+  plays: 0, ok: false,
+  // true = harus nunggu dulu, dan game dilanjutin lewat next() setelah tombolnya ditekan
+  hold(next) {
+    if (!this.local) return false;
+    try { this.plays = Math.max(this.plays, +localStorage.getItem('juliusb9-main') || 0); this.ok ||= localStorage.getItem('juliusb9-support') === 'ya' } catch {}
+    if (this.ok) return false;
+    if (this.plays < this.free) { this.plays++; try { localStorage.setItem('juliusb9-main', this.plays) } catch {} return false }
+    this.next = next; if (!this.box.open) this.box.showModal(); return true;
+  },
+  box: document.getElementById('support'),
+};
+{
+  const done = document.getElementById('supported');
+  for (const n of ['keydown', 'keyup']) support.box.addEventListener(n, e => { e.stopPropagation(); if (e.key === 'Escape') e.preventDefault() });
+  support.box.addEventListener('cancel', e => e.preventDefault());
+  for (const n of ['click', 'auxclick']) document.getElementById('subscribe').addEventListener(n, () => { done.disabled = false });
+  done.addEventListener('click', () => { support.ok = true; try { localStorage.setItem('juliusb9-support', 'ya') } catch {} support.box.close(); support.next?.() });
+}
+</script>
+
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -241,6 +278,7 @@ function panel(title, msg, button) {
   $('rules').hidden = g.mode !== 'menu'; $('pause').hidden = true; $('panel').hidden = false; $('go').focus({ preventScroll: true });
 }
 function start() {
+  if (g.mode !== 'pause' && support.hold(start)) return;
   audio ??= window.AudioContext ? new AudioContext() : null; audio?.resume();
   if (g.mode !== 'pause') Object.assign(g, { score: 0, lives: RULES.lives, items: [], pops: [], next: .3, t: 0, hurt: 0, bounce: 0 });
   g.mode = 'play'; $('panel').hidden = true; $('pause').hidden = false; $('go').blur(); hud();

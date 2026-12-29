@@ -27,6 +27,10 @@ Kalau berat, ganti **Grafis** di menu ke `hemat`. Mode `otomatis` nurunin kualit
 
 Semua angkanya ada di bagian `RULES` di `index.html`: kecepatan, jarak antar mobil, bonus, dan NOS.
 
+## Aturan
+
+Mau ngedit kodenya? Wajib subscribe dulu di [youtube.com/@beone99](https://youtube.com/@beone99) buat support creator. Main di localhost bebas 5 kali, setelah itu subscribe dulu ya. Lengkapnya di [ATURAN.md](ATURAN.md).
+
 ## Kredit
 
 | Berkas | Asal | Lisensi |

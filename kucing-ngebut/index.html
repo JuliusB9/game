@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!--
+  Game by JuliusB9
+  Mau ngedit atau pakai kode ini? Subscribe dulu buat support creator: https://youtube.com/@beone99
+  Aturan lengkap ada di ATURAN.md
+-->
 <html lang="id">
 <head>
 <meta charset="utf-8">
@@ -46,6 +51,8 @@ h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;fo
 #go:disabled{opacity:.6;cursor:default}
 @media(min-aspect-ratio:1/1){#panel{inset:0 auto 0 0;width:min(56vw,640px);display:flex;flex-direction:column;justify-content:center;padding:20px 60px 20px max(24px,4vw);background:linear-gradient(90deg,#0a0714f2,#0a0714d0 60%,#0a071400)}}
 @media(max-height:480px){h1{font-size:38px}#panel p{margin:6px 0 10px}}
+#support{width:min(400px,calc(100% - 32px));background:#150f26;color:#fff;border:0;border-radius:12px;padding:24px}#support::backdrop{background:#0a0714cc}#support h2{margin:0;font-size:26px;line-height:1.15}#support p{margin:10px 0 16px}#support a,#support button{display:grid;place-items:center;width:100%;min-height:52px;font-weight:700;font-size:18px;text-decoration:none}#support a{background:var(--hot);color:#1c0c02;border-radius:8px}#support a:focus-visible{outline:4px solid #6ff2e3;outline-offset:3px}#support button{margin-top:10px}#support button:disabled{opacity:.5;cursor:default}
+#support button{background:#352a58}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -66,6 +73,37 @@ h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;fo
   <div><button id="go" type="button" disabled>Memuat...</button><button id="music" type="button">Musik: nyala</button><button id="gfx" type="button">Grafis: otomatis</button></div>
   <p id="credit">Musik: <a href="https://opengameart.org/users/holizna" target="_blank" rel="noopener">HoliznaCC0</a>. Suara mesin: <a href="https://opengameart.org/content/generic-flat-6-engine-sound" target="_blank" rel="noopener">DerMeehdrescher</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.id" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
 </main>
+
+<dialog id="support" aria-labelledby="supportTitle">
+  <h2 id="supportTitle">Support creator dulu yuk</h2>
+  <p>Lo udah main 5 kali di komputer sendiri. Subscribe dulu ke channel beone99, habis itu bebas main terus.</p>
+  <a id="subscribe" href="https://youtube.com/@beone99" target="_blank" rel="noopener">Subscribe di YouTube</a>
+  <button id="supported" type="button" disabled>Udah subscribe, main</button>
+</dialog>
+<script>
+// Ajakan support: muncul setelah 5 kali main, cuma kalau game dibuka dari localhost atau langsung dari folder
+const support = {
+  free: 5,
+  local: location.protocol === 'file:' || /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)$/.test(location.hostname),
+  plays: 0, ok: false,
+  // true = harus nunggu dulu, dan game dilanjutin lewat next() setelah tombolnya ditekan
+  hold(next) {
+    if (!this.local) return false;
+    try { this.plays = Math.max(this.plays, +localStorage.getItem('juliusb9-main') || 0); this.ok ||= localStorage.getItem('juliusb9-support') === 'ya' } catch {}
+    if (this.ok) return false;
+    if (this.plays < this.free) { this.plays++; try { localStorage.setItem('juliusb9-main', this.plays) } catch {} return false }
+    this.next = next; if (!this.box.open) this.box.showModal(); return true;
+  },
+  box: document.getElementById('support'),
+};
+{
+  const done = document.getElementById('supported');
+  for (const n of ['keydown', 'keyup']) support.box.addEventListener(n, e => { e.stopPropagation(); if (e.key === 'Escape') e.preventDefault() });
+  support.box.addEventListener('cancel', e => e.preventDefault());
+  for (const n of ['click', 'auxclick']) document.getElementById('subscribe').addEventListener(n, () => { done.disabled = false });
+  done.addEventListener('click', () => { support.ok = true; try { localStorage.setItem('juliusb9-support', 'ya') } catch {} support.box.close(); support.next?.() });
+}
+</script>
 
 <script type="module">
 const $ = id => document.getElementById(id);
@@ -864,7 +902,7 @@ function over() {
   panel(rec ? 'Rekor baru!' : 'Nabrak!', `Skor lo ${s.toLocaleString('id')}, jaraknya ${(g.dist / 1000).toFixed(2).replace('.', ',')} km.` + (rec ? '' : ` Rekor lo ${best.toLocaleString('id')}.`), 'Main lagi');
 }
 function panel(title, msg, btn) { $('title').textContent = title; $('msg').textContent = msg; $('go').textContent = btn; $('how').hidden = true; $('panel').hidden = false; $('hud').hidden = g.mode !== 'pause'; $('go').focus({ preventScroll: true }) }
-function start() { audio(); au?.c.resume(); playSong(); if (g.mode !== 'pause') reset(); g.mode = 'play'; $('panel').hidden = true; $('hud').hidden = false; $('go').blur() }
+function start() { if (g.mode !== 'pause' && support.hold(start)) return; audio(); au?.c.resume(); playSong(); if (g.mode !== 'pause') reset(); g.mode = 'play'; $('panel').hidden = true; $('hud').hidden = false; $('go').blur() }
 function pause() { if (g.mode !== 'play') return; g.mode = 'pause'; keys.clear(); foot = false; drag = null; panel('Jeda', 'Skor sementara ' + score().toLocaleString('id') + '.', 'Lanjut') }
 $('go').onclick = start; $('pause').onclick = pause;
 $('sound').onclick = () => { sound = !sound; store.set('kucing-ngebut-suara', sound ? 'nyala' : 'mati'); $('sound').setAttribute('aria-pressed', sound); $('sound').blur() };

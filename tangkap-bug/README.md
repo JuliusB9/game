@@ -14,6 +14,10 @@ Game kecil di browser: geser kucing buat nangkep bug yang jatuh. Makin lama maki
 
 Buka `index.html` di browser. Nggak perlu install apa-apa.
 
+## Aturan
+
+Mau ngedit kodenya? Wajib subscribe dulu di [youtube.com/@beone99](https://youtube.com/@beone99) buat support creator. Main di localhost bebas 5 kali, setelah itu subscribe dulu ya. Lengkapnya di [ATURAN.md](ATURAN.md).
+
 ## File
 
 - `index.html`: seluruh game. Kesulitan diatur di bagian `RULES`.
