@@ -5,7 +5,7 @@ Game balap 3D di browser. Lo nyetir Catvento, mobil sport hitam berkuping dan be
 - Skor naik dari jarak tempuh.
 - Nyalip mepet dapat bonus 50 poin, dan berlipat kalau beruntun.
 - Nyalip mepet juga ngisi NOS. Kalau udah 100%, NOS bisa dipakai: tambah 75 km/jam selama 4 detik, dan skor jaraknya dobel.
-- Makin jauh makin kencang dan makin ramai. Selalu ada satu jalur yang bisa dilewati.
+- Makin jauh makin kencang dan makin ramai, tapi selalu ada jalan: dari celah mana pun lo lewat, baris mobil berikutnya punya celah di jalur yang sama atau sebelahnya.
 - Perhatiin lampu sein mobil lain: kiri berarti dia mau pindah ke kiri, kanan berarti ke kanan.
 
 ## Kontrol
