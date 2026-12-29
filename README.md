@@ -1,10 +1,12 @@
 # game
 Tiap project ada di foldernya sendiri.
 
-| Folder | Isi |
-| --- | --- |
-| [`tangkap-bug`](tangkap-bug) | Game browser: geser kucing buat nangkep bug yang jatuh |
-| [`kucing-ngebut`](kucing-ngebut) | Game balap 3D: nyetir mobil kucing di kota neon, salip mobil di depan |
+| Folder | Isi | Main |
+| --- | --- | --- |
+| [`tangkap-bug`](tangkap-bug) | Game browser: geser kucing buat nangkep bug yang jatuh | [Main sekarang](https://juliusb9.github.io/game/tangkap-bug/) |
+| [`kucing-ngebut`](kucing-ngebut) | Game balap 3D: nyetir mobil kucing di kota neon, salip mobil di depan | [Main sekarang](https://juliusb9.github.io/game/kucing-ngebut/) |
+
+Link **Main sekarang** langsung kebuka di browser laptop atau HP, nggak perlu download atau install apa-apa.
 
 ## Aturan
 

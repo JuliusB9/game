@@ -31,7 +31,9 @@ Kardus neon berkuping kucing muncul sesekali di jalan. Tabrak buat ngambil, efek
 
 ## Jalanin
 
-Buka `index.html` di browser. Butuh internet, karena library [three.js](https://threejs.org) 0.170.0 dan font dimuat dari CDN. Kalau dibuka langsung dari folder, suara mesinnya pakai versi cadangan, karena browser nggak ngizinin baca berkas rekaman. Buat suara lengkap, buka lewat GitHub Pages atau server lokal.
+**[Main langsung di browser](https://juliusb9.github.io/game/kucing-ngebut/)**, di laptop atau HP. Nggak perlu install apa-apa.
+
+Mau jalanin dari folder sendiri? Buka `index.html` di browser. Butuh internet, karena library [three.js](https://threejs.org) 0.170.0 dan font dimuat dari CDN. Kalau dibuka langsung dari folder, suara mesinnya pakai versi cadangan, karena browser nggak ngizinin baca berkas rekaman. Buat suara lengkap, buka lewat link di atas atau server lokal.
 
 Kalau berat, ganti **Grafis** di menu ke `hemat`. Mode `otomatis` nurunin kualitas sendiri kalau perangkatnya kewalahan. Catvento versi HD (kaca tembus pandang, serat karbon, butiran air) cuma muncul di grafis tinggi.
 

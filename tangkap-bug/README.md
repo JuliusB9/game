@@ -12,7 +12,9 @@ Game kecil di browser: geser kucing buat nangkep bug yang jatuh. Makin lama maki
 
 ## Jalanin
 
-Buka `index.html` di browser. Nggak perlu install apa-apa.
+**[Main langsung di browser](https://juliusb9.github.io/game/tangkap-bug/)**, di laptop atau HP. Nggak perlu install apa-apa.
+
+Mau jalanin dari folder sendiri? Buka `index.html` di browser.
 
 ## Aturan
 
