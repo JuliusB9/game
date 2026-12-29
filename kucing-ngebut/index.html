@@ -154,7 +154,7 @@ const RULES = {
   rowGap: m => 32 + Math.min(12, m * .006),                // jarak antar baris mobil (meter), sengaja nggak ikut kecepatan sesaat
   rowSize: m => { const r = Math.random(), d = Math.min(1, m / 2500); return r < .5 - d * .3 ? 1 : r < .95 - d * .3 ? 2 : 3 },
   nearGap: 2.8, nearBonus: 50,
-  nos: { fill: combo => Math.min(.4, .25 + combo * .04), time: 4, extra: 75, score: 2 },   // NOS cuma bisa dipakai kalau meterannya penuh
+  nos: { fill: combo => Math.min(.4, .25 + combo * .04), time: 4, extra: 75, score: 2, refill: .5 },   // NOS cuma bisa dipakai kalau meterannya penuh. refill = tambahan detik tiap nyalip mepet pas NOS nyala
 };
 
 // ---------------------------------------------------------------- Renderer
@@ -952,7 +952,7 @@ function step(dt) {
     if (play) {
       const dx = Math.abs(c.x - g.x);
       if (dx < 1.72 && Math.abs(c.z) < (c.len + 4.4) / 2 - .15) { crash(c); break }
-      if (!c.passed && c.z > c.len / 2 + 1) { c.passed = true; if (dx < RULES.nearGap) { g.combo++; g.comboT = 4; const b = RULES.nearBonus * g.combo; g.bonus += b; const was = g.nos; if (!g.boost) { g.nos = Math.min(1, g.nos + RULES.nos.fill(g.combo)); if (g.nos > .985) g.nos = 1; if (was < 1 && g.nos === 1) readySound(); nosHud() } call((g.combo > 1 ? `Mepet x${g.combo}! ` : 'Mepet! ') + '+' + b + (was < 1 && g.nos >= 1 ? ', NOS siap!' : '')); whoosh(1800, .35, .35, c.x - g.x) } else whoosh(700, .12, .3, c.x - g.x) }
+      if (!c.passed && c.z > c.len / 2 + 1) { c.passed = true; if (dx < RULES.nearGap) { g.combo++; g.comboT = 4; const b = RULES.nearBonus * g.combo; g.bonus += b; const was = g.nos, on = g.boost > 0; if (on) { g.boost = Math.min(RULES.nos.time, g.boost + RULES.nos.refill); g.nos = g.boost / RULES.nos.time; nosHud(); if (!calm) $('nos').animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], 260) } else { g.nos = Math.min(1, g.nos + RULES.nos.fill(g.combo)); if (g.nos > .985) g.nos = 1; if (was < 1 && g.nos === 1) readySound(); nosHud() } call((g.combo > 1 ? `Mepet x${g.combo}! ` : 'Mepet! ') + '+' + b + (on ? ', NOS nambah!' : was < 1 && g.nos >= 1 ? ', NOS siap!' : '')); whoosh(1800, .35, .35, c.x - g.x) } else whoosh(700, .12, .3, c.x - g.x) }
     }
   }
   g.cars = g.cars.filter(c => c.z < 26 && c.z > -330 || (freeCar(c), false));
