@@ -378,7 +378,7 @@ function carParts(k, type, paint, lights = true) {
 }
 
 // ---------------------------------------------------------------- Mobil pemain: Catvento, mobil sport berkuping dan berekor kucing
-const car = new THREE.Group(), body = new THREE.Group(), tail = new THREE.Group();
+const car = new THREE.Group(), body = new THREE.Group(), tail = new THREE.Group(), rims = [];      // rims: empat ban yang bisa copot
 scene.add(car); car.add(body);
 M.gloss = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .34, metalness: .2, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 3.2, side: THREE.DoubleSide });
 M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THREE.DoubleSide });
@@ -452,9 +452,12 @@ M.window = std({ roughness: .06, metalness: .6, envMapIntensity: 1.6, side: THRE
     for (const x of [.16, .32, .47]) k.box('gloss', .02, .11, .34, BK, s * x, .175, 2.2);
     // tanduk roda, spion, sayap samping
     for (const [z, w] of [[1.62, .36], [-1.42, .28]]) {
-      const x = s * (1.04 - w / 2); k.tube('dark', .345, w, '#1d1d22', x, .345, z, 0, Math.PI / 2, 28); k.tube('dark', .27, w + .006, '#050506', x, .345, z, 0, Math.PI / 2, 24);
-      k.add('glow', new THREE.TorusGeometry(.268, .007, 6, 32), OR, s * 1.045, .345, z, 0, Math.PI / 2, 0, .8);
-      for (let i = 0; i < 5; i++) { const g = new THREE.BoxGeometry(.02, .26, .045); g.translate(0, .13, 0); g.rotateX(i * Math.PI * .4); k.add('gloss', g, '#24242b', s * 1.045, .345, z) }
+      const x = s * (1.04 - w / 2), e = s * (w / 2 + .005), q = new Kit();
+      q.tube('dark', .345, w, '#2b2b33', 0, 0, 0, 0, Math.PI / 2, 28); q.tube('dark', .27, w + .006, '#050506', 0, 0, 0, 0, Math.PI / 2, 24); q.tube('paint', .2, w + .012, '#565a68', 0, 0, 0, 0, Math.PI / 2, 20); q.tube('gloss', .085, w + .03, '#9094a4', 0, 0, 0, 0, Math.PI / 2, 12);
+      q.add('glow', new THREE.TorusGeometry(.268, .007, 6, 32), OR, e, 0, 0, 0, Math.PI / 2, 0, .8);
+      for (let i = 0; i < 5; i++) { const g = new THREE.BoxGeometry(.02, .26, .045); g.translate(0, .13, 0); g.rotateX(i * Math.PI * .4); q.add('gloss', g, '#24242b', e, 0, 0) }
+      const o = q.build(); o.rotation.order = 'YZX'; car.add(o); rims.push({ o, s, front: z < 0, half: w / 2, home: new V3(x, .345, z), v: new V3(), off: false, at: 0, lean: 0, leanV: 0, yaw: 0 });
+      k.tube('dark', .15, .16, '#2a2422', s * .84, .345, z, 0, Math.PI / 2, 16); k.tube('paint', .13, .02, '#6d6a70', s * .925, .345, z, 0, Math.PI / 2, 24); k.tube('dark', .05, .04, '#1a1614', s * .935, .345, z, 0, Math.PI / 2, 12);      // rem cakram, kelihatan kalau bannya copot
       const arch = new THREE.TorusGeometry(.385, .03, 8, 24, Math.PI); k.add('gloss', arch, BK, s * .995, .345, z, 0, Math.PI / 2, 0);
     }
     k.round('gloss', .2, .1, .13, .04, BK, s * 1.0, .86, -.62); k.box('dark', .16, .03, .05, BK, s * .86, .82, -.6);
@@ -509,7 +512,68 @@ function particles(dt, move) {
   for (const q of puffs) if (q.life > 0) { q.life -= dt; q.m.position.addScaledVector(q.v, dt); q.m.position.z += move; const u = 1 - q.life / q.max; q.m.scale.setScalar(1.2 + u * 4.2); q.m.material.opacity = Math.max(0, Math.min(1, u * 8) * (1 - u) * .62); q.m.visible = q.life > 0 }
   if (debris.visible) { bits.forEach((b, i) => { b.v.y -= 16 * dt; b.p.addScaledVector(b.v, dt); b.p.z += move; if (b.p.y < .04) { b.p.y = .04; b.v.y = Math.abs(b.v.y) * .35; b.v.x *= .6; b.v.z *= .6; b.w.multiplyScalar(.5) } b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt; debris.setMatrixAt(i, X1.compose(b.p, Q.setFromEuler(b.r), b.p.z > 3.6 ? NONE : b.s)) }); debris.instanceMatrix.needsUpdate = true }
 }
-function clearCrash() { spark.forEach(q => q.life = 0); puffs.forEach(q => { q.life = 0; q.m.visible = false }); debris.visible = false; boom.intensity = 0 }
+// Goresan di aspal: pita yang nempel di jalan, membara sebentar waktu baru kegores
+const SCRAPE = [[-.86, -1.5, .36], [.86, -1.5, .36], [-.84, 1.75, .4], [.84, 1.75, .4], [.15, -2.25, .55]], SN = 150, scrapeGeo = new THREE.BufferGeometry();
+const scrape = { n: SCRAPE.map(() => 0), last: SCRAPE.map(() => null), base: 0 };
+{ const n = SCRAPE.length * SN * 2, idx = []; for (const [k, c] of [['position', 3], ['uv', 2], ['a', 2]]) scrapeGeo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * c), c));
+  SCRAPE.forEach((_, t) => { for (let i = 0; i + 1 < SN; i++) { const q = (t * SN + i) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2) } }); scrapeGeo.setIndex(idx) }
+const scrapeMap = canvasTex(128, 512, c => {              // merah = goresan terang, hijau = bekas gosong
+  c.fillStyle = '#000'; c.fillRect(0, 0, 128, 512); c.globalCompositeOperation = 'lighter';
+  const q = c.createLinearGradient(0, 0, 128, 0); q.addColorStop(0, '#000'); q.addColorStop(.25, '#0c0'); q.addColorStop(.75, '#0c0'); q.addColorStop(1, '#000'); c.fillStyle = q; c.fillRect(0, 0, 128, 512);
+  for (let i = 0; i < 46; i++) { const x = rnd(12, 116), y = rnd(-80, 480), l = rnd(60, 380); c.fillStyle = `rgba(255,0,0,${rnd(.25, 1)})`; for (const o of [0, -512]) c.fillRect(x, y + o, rnd(.8, 4.5), l) }
+}, { data: true });
+const scrapes = new THREE.Mesh(scrapeGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, uniforms: { map: { value: scrapeMap }, time: { value: 0 }, fogC: { value: FOG }, dens: { value: .0078 } },
+  vertexShader: 'attribute vec2 a;varying vec2 u,b;varying float fd;void main(){u=uv;b=a;vec4 e=modelViewMatrix*vec4(position,1.);fd=-e.z;gl_Position=projectionMatrix*e;}',
+  fragmentShader: 'uniform sampler2D map;uniform float time,dens;uniform vec3 fogC;varying vec2 u,b;varying float fd;void main(){vec4 m=texture2D(map,u);float hot=exp(-max(time-b.y,0.)*.8),line=m.r*b.x;vec3 c=mix(vec3(.004),vec3(.62,.57,.56),line)+vec3(2.6,.62,.07)*line*line*hot;gl_FragColor=vec4(mix(fogC,c,exp(-dens*dens*fd*fd)),max(min(line*1.3,1.),m.g*.75*b.x));}' }));
+scrapes.frustumCulled = scrapes.visible = false; scrapes.layers.set(1); scrapes.renderOrder = 1; scene.add(scrapes);
+const spot = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ color: 0, alphaMap: haloMap, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.layers.set(1); m.renderOrder = 1; scene.add(m); return m });      // bayangan ban yang copot
+const yawNow = () => g.spin - g.vx * .022, onCar = (x, z) => { const a = yawNow(), c = Math.cos(a), n = Math.sin(a); return [g.x + x * c + z * n, z * c - x * n] };
+
+function scratch(on) {                                    // on = bodi lagi nempel aspal
+  SCRAPE.forEach(([lx, lz, w], t) => {
+    const [x, z] = onCar(lx, lz), d = scrape.base - g.scroll + z, L = scrape.last[t];      // d = posisi di jalan
+    if (!on) { scrape.last[t] = null; return }
+    if (!L) { scrape.last[t] = { x, d, v: 0, lift: true }; return }
+    const dx = x - L.x, dd = d - L.d, len = Math.hypot(dx, dd); if (len < .14 || scrape.n[t] > SN - 3) return;
+    const P = scrapeGeo.attributes.position.array, U = scrapeGeo.attributes.uv.array, A = scrapeGeo.attributes.a.array, nx = -dd / len * w / 2, nz = dx / len * w / 2, k = clamp(len * 60 / 22, .5, 1);
+    const put = (px, pd, v, a) => { const i = (t * SN + scrape.n[t]++) * 2; P.set([px - nx, .014, pd - nz, px + nx, .014, pd + nz], i * 3); U.set([0, v, 1, v], i * 2); A.set([a, g.t, a, g.t], i * 2) };
+    if (L.lift) put(L.x, L.d, L.v, 0);
+    const v = L.v + len / 2.6; put(x, d, v, k); scrape.last[t] = { x, d, v };
+    for (let i = scrape.n[t], q = (t * SN + i - 1) * 6; i < SN; i++) P.copyWithin((t * SN + i) * 6, q, q + 6);      // sisa pita ditumpuk di titik terakhir
+  });
+  for (const k of ['position', 'uv', 'a']) scrapeGeo.attributes[k].needsUpdate = true;
+}
+function dropRim(q) {                                     // ban lepas dari poros
+  const [x, z] = onCar(q.home.x, q.home.z), a = yawNow(); q.off = true; scene.add(q.o); q.o.position.set(x, q.home.y + g.hop, z); q.yaw = a;
+  const ox = x - g.x, l = Math.hypot(ox, z) || 1; q.v.set((Math.sign(ox) || q.s) * rnd(1.2, 2.6) - g.x * .3, rnd(2.6, 5), z < 0 ? -rnd(5, 8.5) : rnd(0, .8)); q.near = z >= 0; q.goal = q.s * rnd(.9, 1.7); q.lean = 0; q.leanV = pick([-1, 1]) * rnd(.2, .6);
+  emitSparks(14, x, .35, z, 5);
+}
+function wreck(dt) {                                      // mobil pemain setelah nabrak
+  if (g.v > 0) g.v = Math.max(0, g.v - (g.hop > 0 ? 80 + g.v * .3 : 52 + g.v * .55) * dt); g.vx *= Math.max(0, 1 - dt * 3); g.x = clamp(g.x + g.vx * dt, -6.4, 6.4); g.spin += g.spinV * dt * g.v / 120;
+  g.hopV -= 14 * dt; g.hop += g.hopV * dt; if (g.hop <= 0) { g.hop = 0; g.hopV = g.hopV < -.5 ? -g.hopV * .3 : 0 }
+  g.down += dt; for (const q of rims) if (!q.off && g.down > q.at) dropRim(q);
+  const gone = rims.filter(q => q.off).length / 4, ease = Math.min(1, dt * 14), lost = f => rims.reduce((n, q) => n + (q.off ? f(q) : 0), 0);
+  g.sag += (gone * .125 - g.sag) * ease; g.pitch += (lost(q => q.front ? -1 : 1) * .02 - g.pitch) * ease; g.roll += (lost(q => -q.s) * .025 + (gone === 1 ? .02 : 0) - g.roll) * ease;
+  const touch = gone > 0 && g.hop < .03; scratch(touch && g.v > 1);
+  if (touch && g.v > 12 && Math.random() < dt * 55) { const [x, z] = onCar(...pick(SCRAPE)); emitSparks(3, x, .1, z, 4.5) }
+  if (Math.random() < dt * (g.mode === 'over' ? 2.4 : 9)) { const [x, z] = onCar(0, -1.6); emitSmoke(1, x, .7, z) }
+  for (const q of rims) if (q.off) {
+    const p = q.o.position; q.v.y -= 15 * dt; p.addScaledVector(q.v, dt);
+    const flat = Math.min(1, Math.abs(q.lean) / (Math.PI / 2)), low = .345 * Math.abs(Math.cos(q.lean)) + q.half * Math.abs(Math.sin(q.lean));
+    if (p.y <= low) { p.y = low; q.v.y = q.v.y < -1 ? -q.v.y * .42 : 0; const f = Math.exp(-dt * (1 + flat * 5)); q.v.x *= f; q.v.z *= f; q.leanV += Math.sin(q.lean) * 9 * dt + Math.sign(q.leanV) * dt * .8 }
+    if (q.near && flat < .9) { q.v.x += (g.x + q.goal - p.x) * 4 * dt; q.v.z += (2.2 - p.z) * 4 * dt }      // dua ban rebah di dekat mobil
+    q.lean += q.leanV * dt; if (Math.abs(q.lean) >= Math.PI / 2) { q.lean = Math.sign(q.lean) * Math.PI / 2; q.leanV *= -.28; if (Math.abs(q.leanV) < .5) q.leanV = 0 }
+    if (p.z > 2.5) { p.z = 2.5; q.v.z = -Math.abs(q.v.z) * .5 }                                 // jangan kelewat kamera
+    if (Math.abs(p.x) > 6.6) { p.x = Math.sign(p.x) * 6.6; q.v.x *= -.4 }
+    const a = yawNow(), rx = p.x - g.x, lx = rx * Math.cos(a) - p.z * Math.sin(a), lz = rx * Math.sin(a) + p.z * Math.cos(a);      // jangan nembus bodi mobil
+    if (Math.abs(lx) < 1.42 && Math.abs(lz) < 2.75 && g.down > q.at + .12) { const [wx, wz] = onCar((lx < 0 ? -1 : 1) * Math.min(1.42, Math.abs(lx) + dt * 5), lz); p.x = wx; p.z = wz }
+    q.roll -= ((g.v / 3.6) * (1 - flat) + Math.hypot(q.v.x, q.v.z) * (1 - flat)) * dt / .345; if (!flat || flat < 1) q.yaw += Math.sin(q.lean) * dt * 1.4;
+  }
+}
+function clearCrash() {
+  for (const q of rims) { q.off = false; q.roll = q.lean = q.leanV = q.yaw = 0; car.add(q.o); q.o.position.copy(q.home) } spot.forEach(m => m.visible = false);
+  scrape.n.fill(0); scrape.last.fill(null); scrapes.visible = false; for (const k of ['position', 'a']) scrapeGeo.attributes[k].array.fill(0); for (const k of ['position', 'a']) scrapeGeo.attributes[k].needsUpdate = true;
+  spark.forEach(q => q.life = 0); puffs.forEach(q => { q.life = 0; q.m.visible = false }); debris.visible = false; boom.intensity = 0 }
 
 // ---------------------------------------------------------------- Kota: 6 potongan jalan yang diputar terus
 const LEN = 56, N = 6, LOOP = LEN * N, chunks = [];
@@ -588,10 +652,10 @@ sky.renderOrder = -2; scene.add(sky);
 // ---------------------------------------------------------------- Jalan basah: aspal, garis, genangan, pantulan
 const refl = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const road = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 420).rotateX(-Math.PI / 2).translate(0, 0, -190), new THREE.ShaderMaterial({
-  uniforms: { refl: { value: refl.texture }, noise: { value: noiseMap }, res: { value: new THREE.Vector2() }, fogC: { value: FOG }, dens: { value: .0078 }, scroll: { value: 0 }, time: { value: 0 }, carX: { value: 0 }, brake: { value: 0 }, nos: { value: 0 }, asp: { value: asphalt }, hi: { value: 1 } },
+  uniforms: { refl: { value: refl.texture }, noise: { value: noiseMap }, res: { value: new THREE.Vector2() }, fogC: { value: FOG }, dens: { value: .0078 }, scroll: { value: 0 }, time: { value: 0 }, carX: { value: 0 }, pose: { value: new THREE.Vector3(1, 0, 0) }, brake: { value: 0 }, nos: { value: 0 }, asp: { value: asphalt }, hi: { value: 1 } },
   vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader: `
-uniform sampler2D refl,noise,asp;uniform float hi;uniform vec2 res;uniform vec3 fogC;uniform float dens,scroll,time,carX,brake,nos;varying vec3 w;
+uniform sampler2D refl,noise,asp;uniform float hi;uniform vec2 res;uniform vec3 fogC,pose;uniform float dens,scroll,time,carX,brake,nos;varying vec3 w;
 float band(float v,float c,float h){float a=fwidth(v);return smoothstep(h+a,h-a*.2,abs(v-c));}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec2 ripple(vec2 g,float s,float sp){                                  // cincin riak: satu tetes per kotak, waktunya acak
@@ -618,13 +682,14 @@ void main(){
   col+=clamp(line+z,0.,1.)*worn*vec3(.17,.165,.15);
   // cahaya: lampu jalan, lampu depan, lampu belakang
   float lz=mod(t+4.,28.)-14.; float lamp=exp(-(pow(abs(w.x)-7.8,2.)*.09+lz*lz*.05));
-  float hz=-w.z-2.; float head=hz>0.?exp(-pow((w.x-carX)/(1.1+hz*.13),2.))*smoothstep(0.,5.,hz)*exp(-hz*.045):0.;
-  float bz=w.z-2.2; float tail=bz>-.5?exp(-pow((w.x-carX)/(1.1+bz*.25),2.))*exp(-max(bz,0.)*.42):0.;
+  vec2 cl=vec2((w.x-carX)*pose.x-w.z*pose.y,(w.x-carX)*pose.y+w.z*pose.x);      // posisi dilihat dari mobil
+  float hz=-cl.y-2.; float head=hz>0.?exp(-pow(cl.x/(1.1+hz*.13),2.))*smoothstep(0.,5.,hz)*exp(-hz*.045):0.;
+  float bz=cl.y-2.2; float tail=bz>-.5?exp(-pow(cl.x/(1.1+bz*.25),2.))*exp(-max(bz,0.)*.42):0.;
   col+=(col*9.+.004)*(vec3(1.,.66,.36)*lamp*.55+vec3(1.,.93,.8)*head*1.1)+(col*8.+.012)*mix(vec3(1.,.34,.05)*(.5+brake),vec3(.25,.75,1.)*2.6,nos)*tail;
   float gl=mix(26.,240.,puddle); vec3 A=normalize(vec3(8.2-w.x,7.5,lz)),B=normalize(vec3(-8.2-w.x,7.5,lz));      // kilau lampu di butiran aspal
   col+=vec3(1.,.68,.38)*(shine(A,N,V,gl)*exp(-pow(8.2-w.x,2.)*.012)+shine(B,N,V,gl)*exp(-pow(8.2+w.x,2.)*.012))*exp(-lz*lz*.012)*mix(.10,.05,puddle);
   col+=mix(vec3(1.,.36,.06)*(.5+brake),vec3(.3,.8,1.)*2.4,nos)*shine(normalize(vec3(carX-w.x,.6,2.3-w.z)),N,V,gl)*tail*.12;
-  float sh=smoothstep(1.35,.75,abs(w.x-carX))*smoothstep(2.9,1.9,abs(w.z)); col*=1.-.85*sh;
+  float sh=smoothstep(1.35+pose.z,.75,abs(cl.x))*smoothstep(2.9+pose.z,1.9,abs(cl.y))*(1.-min(pose.z,.8)*.6); col*=1.-.9*sh;
   // pantulan
   vec2 wave=(vec2(n1.g,n3.g)-.5)*(1.-.75*puddle)+(texture2D(noise,g/3.+time*.12).gr-.5)*.12+nn*.22+rp*.9;
   vec2 uv=gl_FragCoord.xy/res; uv.y=1.-uv.y; float near=clamp(14./dist,.12,1.);
@@ -721,7 +786,7 @@ const pool = ['sedan', 'taxi', 'van', 'sedan', 'truck', 'sedan', 'sedan', 'van',
   return { o, len, blink, spray, on: false, color: type === 'taxi' ? '#ffb81c' : type === 'truck' ? '#cfd3da' : PAINTS[i % PAINTS.length] };
 });
 
-const g = { mode: 'menu', v: 120, x: 0, goal: 0, vx: 0, scroll: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, cars: [], rows: [], safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, glowN: 0, ring: 9, flash: 0, hop: 0, hopV: 0, side: 0, sideT: 0 };
+const g = { mode: 'menu', v: 120, x: 0, goal: 0, vx: 0, scroll: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, cars: [], rows: [], safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, glowN: 0, ring: 9, flash: 0, hop: 0, hopV: 0, down: 0, sag: 0, pitch: 0, roll: 0, spinV: 0, side: 0, sideT: 0 };
 let best = +store.get('kucing-ngebut-best') || 0;
 const score = () => Math.floor(g.dist) + g.bonus;
 
@@ -746,7 +811,7 @@ function addRow(z) {
 }
 function freeCar(c) { c.on = c.o.visible = false; sein(c.blink, 0, false) }
 function reset() {
-  g.cars.forEach(freeCar); Object.assign(g, { cars: [], rows: [], v: 95, x: LANES[1], goal: LANES[1], vx: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, ring: 9, flash: 0, hop: 0, hopV: 0, side: 0, sideT: 0 });
+  g.cars.forEach(freeCar); Object.assign(g, { cars: [], rows: [], v: 95, x: LANES[1], goal: LANES[1], vx: 0, dist: 0, bonus: 0, combo: 0, comboT: 0, t: 0, safe: 1, row: 0, crashT: 0, spin: 0, hit: 0, nos: 0, boost: 0, ring: 9, flash: 0, hop: 0, hopV: 0, down: 0, sag: 0, pitch: 0, roll: 0, spinV: 0, side: 0, sideT: 0 });
   clearCrash(); nosHud();
   for (let z = -95; z > -270; z -= 34) addRow(z);
 }
@@ -856,7 +921,7 @@ function step(dt) {
   g.t += dt; g.hit = Math.max(0, g.hit - dt * 1.1);
   if (g.boost > 0) { g.boost = Math.max(0, g.boost - dt); g.nos = g.boost / RULES.nos.time; nosHud(); if (!g.boost) nosEnd() }
   g.glowN += ((g.boost > 0 ? 1 : 0) - g.glowN) * Math.min(1, dt * 8);
-  const play = g.mode === 'play', drive = play || g.mode === 'menu', braking = play && (keys.has('b') || foot);
+  const play = g.mode === 'play', drive = play || g.mode === 'menu', fell = g.mode === 'crash' || g.mode === 'over', braking = play && (keys.has('b') || foot);
   if (g.mode === 'menu') autopilot();
   if (drive) {
     const top = g.mode === 'menu' ? 130 : braking ? RULES.brakeTo : RULES.top(g.dist) + (g.boost > 0 ? RULES.nos.extra : 0);
@@ -866,8 +931,8 @@ function step(dt) {
     g.keyed = !!dir;
     const lat = g.boost > 0 ? 14 : 10.5, want = clamp((g.goal - g.x) * 7, -lat, lat); g.vx += (want - g.vx) * Math.min(1, dt * 13); g.x = clamp(g.x + g.vx * dt, -5.9, 5.9);
     if (Math.abs(g.goal - g.x) > .9) { g.side = Math.sign(g.goal - g.x); g.sideT = .75 } else if ((g.sideT -= dt) <= 0) g.side = 0;      // sein mobil pemain ikut arah belok
-  } else if (g.mode === 'crash') { g.v = Math.max(0, g.v - 190 * dt); g.vx *= 1 - dt * 3; g.x = clamp(g.x + g.vx * dt, -6.4, 6.4); g.spin += g.spinV * dt * g.v / 120; g.hopV -= 14 * dt; g.hop = Math.max(0, g.hop + g.hopV * dt); if (g.hop === 0) g.hopV *= -.3; if (g.v > 15 && Math.random() < dt * 40) emitSparks(2, g.x + rnd(-.8, .8), .15, 1, 4); if (Math.random() < dt * 9) emitSmoke(1, g.x, .7, -1.6) }
-  const move = g.v / 3.6 * dt, rel = (g.v - (g.mode === 'crash' ? 20 : RULES.traffic)) / 3.6 * dt;
+  } else if (fell) wreck(dt);
+  const move = g.v / 3.6 * dt, rel = (g.v - (fell ? 20 : RULES.traffic)) / 3.6 * dt;
   g.scroll += move; if (play) { g.dist += move; if (g.boost > 0) g.extra = (g.extra || 0) + move * (RULES.nos.score - 1) }
   if (play && g.extra >= 1) { g.bonus += Math.floor(g.extra); g.extra %= 1 }
   particles(dt, move);
@@ -875,10 +940,13 @@ function step(dt) {
   if ((g.row += Math.max(0, rel)) > RULES.rowGap(g.dist)) { g.row = 0; addRow(-272) }
   for (const c of g.cars) {
     if (c.hit) { c.hit.multiplyScalar(1 - dt * 1.4); c.x = clamp(c.x + c.hit.x * dt, -8, 8); c.yaw += c.hit.y * dt; c.z += move - c.hit.z * dt; continue }
-    c.z += Math.max(rel, g.mode === 'crash' ? 0 : -9);
+    c.z += Math.max(rel, fell ? 0 : -9);
     if (play && !c.turn && g.dist > 900 && c.z < -18 - rel / dt * 2 && c.z > -88 - rel / dt * 2 && Math.random() < dt * .12) {      // pindah jalur, pakai sein
       const to = c.lane + pick([-1, 1]);
       if (to >= 0 && to < 4 && to !== c.safe && canMove(c, to) && !g.cars.some(o => o !== c && (o.lane === to || o.to === to && o.turn) && Math.abs(o.z - c.z) < 15)) { c.turn = .001; c.to = to; c.from = c.x }
+    }
+    if (fell && Math.abs(c.x - g.x) < 2 && Math.abs(c.z) < 4 && g.v > 5) {          // keseret nabrak mobil lain lagi
+      const d = Math.sign(c.x - g.x) || 1; c.hit = new V3(d * 3, -d * 1.4, 20 + g.v / 3.6 * .8); g.v *= .55; g.hit = Math.max(g.hit, .6); emitSparks(40, (c.x + g.x) / 2, .5, c.z / 2, 8); continue
     }
     if (c.turn && c.turn < 2) { c.turn = Math.min(2, c.turn + dt * 1.1); const u = clamp(c.turn - .8, 0, 1.2) / 1.2; c.x = c.from + (LANES[c.to] - c.from) * u * u * (3 - 2 * u); if (c.turn >= 2) c.lane = c.to }
     if (play) {
@@ -893,7 +961,8 @@ function step(dt) {
 function crash(c) {
   const side = Math.sign(g.x - c.x) || 1, force = g.v / 215, ix = (g.x + c.x) / 2, iz = clamp(c.z / 2, -2.3, 2.3);
   g.mode = 'crash'; g.crashT = 2.5; g.hit = 1; g.flash = calm ? 0 : .42; g.ring = calm ? 9 : 0; g.boost = 0; keys.clear(); foot = false; drag = null;
-  g.spinV = -side * rnd(3, 4.4); g.vx = side * (3 + force * 4); g.hopV = 1.6 + force * 2.4; g.hop = .01;
+  g.spinV = -side * rnd(3, 4.4); g.vx = side * (3 + force * 4); g.hopV = 1.6 + force * 2.4; g.hop = .01; g.down = 0; scrape.base = g.scroll;
+  for (const q of rims) q.at = (q.s === -side ? 0 : .3) + (q.front === c.z < 0 ? .02 : .12) + rnd(.05);      // sisi yang kena bannya copot duluan
   c.hit = new V3(-side * (2 + force * 5), side * (1.4 + force * 2.6), 20 + g.v / 3.6 * .8); if (c.z < 0) g.v *= .6;
   explode(ix, iz, c.color); crashSound(force); navigator.vibrate?.([200, 60, 120]);
 }
@@ -919,7 +988,9 @@ function draw(dt) {
   const s = g.scroll, tall = innerWidth < innerHeight, fast = clamp((g.v - 90) / 125, 0, 1);
   chunks.forEach((c, i) => { c.position.z = 60 - mod(i * LEN - s, LOOP) });
   car.position.set(g.x, g.hop, 0); car.rotation.y = -g.vx * .022 + g.spin;
-  body.rotation.z = g.vx * .007; body.position.y = calm ? 0 : Math.sin(g.t * 31) * .004; body.rotation.x = g.braking ? .018 : -g.glowN * .022 + g.hop * .3; body.rotation.z += g.hop * .35 * Math.sign(g.spinV || 1);
+  body.rotation.z = g.vx * .007; body.position.y = -g.sag + (calm || g.sag ? 0 : Math.sin(g.t * 31) * .004); body.rotation.x = g.braking ? .018 : -g.glowN * .022 + g.hop * .3; body.rotation.z += g.hop * .35 * Math.sign(g.spinV || 1) + g.roll; body.rotation.x += g.pitch;
+  rims.forEach((q, i) => { if (!q.off) q.roll = (q.roll - Math.min(g.v / 3.6 / .345, 26) * (g.mode === 'pause' ? 0 : dt)) % (Math.PI * 2); q.o.rotation.set(q.roll, q.off ? q.yaw : 0, q.off ? q.lean : 0); const m = spot[i]; m.visible = q.off; if (q.off) { m.position.set(q.o.position.x, .02, q.o.position.z); m.material.opacity = .8 * clamp(1.5 - q.o.position.y, 0, 1) } });
+  scrapes.visible = scrape.n.some(n => n > 1); scrapes.position.z = s - scrape.base; scrapes.material.uniforms.time.value = g.t;
   flames.visible = g.glowN > .03 && g.mode !== 'crash'; if (flames.visible) flames.children.forEach((f, i) => { const u = g.glowN * (calm ? 1 : rnd(.75, 1.15)); f.scale.set(1, 1, i < 6 ? u : 1); f.visible = i < 6 || u > .3 });
   tail.rotation.set(calm ? 0 : Math.sin(g.t * 2.9) * .06, 0, g.vx * .05 + (calm ? 0 : Math.sin(g.t * 4.6) * .26));
   M.tail.color.setScalar(g.braking || g.mode === 'crash' ? 1.9 : 1);
@@ -933,7 +1004,7 @@ function draw(dt) {
   const open = !$('panel').hidden, ease = Math.min(1, dt * 5); sx += ((open && !tall ? .5 : 0) - sx) * ease; sy += ((open ? tall ? .42 : .1 : 0) - sy) * ease;      // geser gambar supaya mobil nggak ketutup teks
   const shift = (c, y) => { c.projectionMatrix.elements[8] = -sx; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert() }; shift(camera, sy);
   mirror.position.copy(camera.position).y *= -1; look.y *= -1; mirror.lookAt(look); mirror.projectionMatrix.copy(camera.projectionMatrix); shift(mirror, -sy);
-  const u = road.material.uniforms; u.scroll.value = mod(s, LOOP); u.time.value = g.t % 100; u.carX.value = g.x; u.brake.value = g.braking ? .9 : 0; u.nos.value = n;
+  const u = road.material.uniforms; u.scroll.value = mod(s, LOOP); u.time.value = g.t % 100; u.carX.value = g.x; u.pose.value.set(Math.cos(yawNow()), Math.sin(yawNow()), g.hop); u.brake.value = g.braking ? .9 : 0; u.nos.value = n;
   sprayU.time.value = g.t % 600; carSpray.value = g.hop > .05 ? 0 : g.v * (1 - n * .45); for (const c of g.cars) c.spray.value = c.hit ? 0 : 78; drawTrail(n);
   const r = rain.material.uniforms; r.time.value = g.t % 700; r.run.value = mod(s, 4400); r.v.value = g.v; r.cx.value = camX;
   film.uniforms.blur.value = calm ? 0 : fast * .06 + n * .1 + g.hit * .05; film.uniforms.nos.value = n; film.uniforms.ring.value = g.ring; film.uniforms.flash.value = g.flash; film.uniforms.asp.value = innerWidth / innerHeight; film.uniforms.time.value = g.t % 10; film.uniforms.hit.value = g.hit;
@@ -943,9 +1014,9 @@ function draw(dt) {
   hum(dt);
 }
 let last = 0;
-function frame(now) { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); if (g.mode !== 'pause' && g.mode !== 'over' && !g.manual) step(dt); draw(dt); if (raw < .5) watch(raw); requestAnimationFrame(frame) }
+function frame(now) { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); if (g.mode !== 'pause' && !g.manual) step(dt); draw(dt); if (raw < .5) watch(raw); requestAnimationFrame(frame) }
 
-g.step = step; g.draw = draw; g.autopilot = autopilot; g.score = score; g.start = start; g.nitro = nitro; g.eng = eng; g.audio = () => au; g.song = song; g.rules = RULES; g.info = renderer.info; window.game = g;   // kebuka di console, enak buat ngetes
+g.step = step; g.draw = draw; g.autopilot = autopilot; g.score = score; g.start = start; g.nitro = nitro; g.eng = eng; g.audio = () => au; g.song = song; g.rules = RULES; g.rims = rims; g.info = renderer.info; window.game = g;   // kebuka di console, enak buat ngetes
 reset(); g.v = 120; resize();
 $('gfx').textContent = 'Grafis: ' + gfxMode; $('go').textContent = 'Gas!'; $('go').disabled = false;
 if (best) $('msg').textContent += ` Rekor lo ${best.toLocaleString('id')}.`;
