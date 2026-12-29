@@ -5,6 +5,7 @@ Game balap 3D di browser. Lo nyetir Catvento, mobil sport hitam berkuping dan be
 - Skor naik dari jarak tempuh.
 - Nyalip mepet dapat bonus 50 poin, dan berlipat kalau beruntun.
 - Nyalip mepet juga ngisi NOS. Kalau udah 100%, NOS bisa dipakai: tambah 75 km/jam selama 4 detik, dan skor jaraknya dobel. Nyalip mepet pas NOS nyala nambah waktunya setengah detik.
+- Ngelewatin rekor sendiri di tengah jalan langsung dapat Mode oyen gratis, sekali tiap main.
 - Makin jauh makin kencang dan makin ramai, tapi selalu ada jalan: dari celah mana pun lo lewat, baris mobil berikutnya punya celah di jalur yang sama atau sebelahnya.
 - Perhatiin lampu sein mobil lain: kiri berarti dia mau pindah ke kiri, kanan berarti ke kanan.
 
@@ -16,7 +17,7 @@ Kardus neon berkuping kucing muncul sesekali di jalan. Tabrak buat ngambil, efek
 | --- | --- | --- |
 | Lompat kucing | Kuning, bentuknya papan | Lompat ngelewatin mobil. +100 per mobil dan ngisi NOS |
 | Kucing cair | Hijau toska | Mobil jadi ramping 5 detik, bisa nyelip di antara dua mobil |
-| Mode oyen | Oranye | Kebal 5 detik, mobil yang ditabrak mental. +75 per mobil |
+| Mode oyen | Oranye | Kebal 5 detik, mobil yang ditabrak mental. +75 per mobil dan ngisi NOS |
 | Sembilan nyawa | Pink | Nahan satu tabrakan, kesimpan sampai kepake. Nggak muncul lagi selama masih punya |
 
 ## Kontrol
