@@ -81,14 +81,15 @@ h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:.98;font-style:italic;fo
   <button id="supported" type="button" disabled>Udah subscribe, main</button>
 </dialog>
 <script>
-// Ajakan support: muncul setelah 5 kali main, cuma kalau game dibuka dari localhost atau langsung dari folder
+// Ajakan support: muncul setelah 5 kali main, cuma di komputer yang buka game dari localhost atau langsung dari folder. Di HP nggak pernah muncul
 const support = {
   free: 5,
   local: location.protocol === 'file:' || /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)$/.test(location.hostname),
+  phone: matchMedia('(hover:none) and (pointer:coarse)').matches,
   plays: 0, ok: false,
   // true = harus nunggu dulu, dan game dilanjutin lewat next() setelah tombolnya ditekan
   hold(next) {
-    if (!this.local) return false;
+    if (!this.local || this.phone) return false;
     try { this.plays = Math.max(this.plays, +localStorage.getItem('juliusb9-main') || 0); this.ok ||= localStorage.getItem('juliusb9-support') === 'ya' } catch {}
     if (this.ok) return false;
     if (this.plays < this.free) { this.plays++; try { localStorage.setItem('juliusb9-main', this.plays) } catch {} return false }

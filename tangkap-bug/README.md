@@ -16,7 +16,7 @@ Buka `index.html` di browser. Nggak perlu install apa-apa.
 
 ## Aturan
 
-Mau ngedit kodenya? Wajib subscribe dulu di [youtube.com/@beone99](https://youtube.com/@beone99) buat support creator. Main di localhost bebas 5 kali, setelah itu subscribe dulu ya. Lengkapnya di [ATURAN.md](ATURAN.md).
+Mau ngedit kodenya? Wajib subscribe dulu di [youtube.com/@beone99](https://youtube.com/@beone99) buat support creator. Main di localhost di komputer bebas 5 kali, setelah itu subscribe dulu ya. Lengkapnya di [ATURAN.md](ATURAN.md).
 
 ## File
 
