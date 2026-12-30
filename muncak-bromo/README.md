@@ -2,7 +2,19 @@
 
 **[Main langsung di browser](https://juliusb9.github.io/game/muncak-bromo/)**, di laptop atau HP. Nggak perlu install apa-apa.
 
-Game pendakian 3D dari Cemoro Lawang sampai puncak Gunung Bromo. Karakternya lo gerakin sendiri, sambil ngehindarin rintangan dan balapan sama Bayu. Sekali muncak sekitar 6 sampai 7 menit.
+Game pendakian 3D dari Cemoro Lawang sampai puncak Gunung Bromo. Karakternya lo gerakin sendiri, sambil ngehindarin rintangan. Bisa main online bareng pemain lain, atau sendirian lawan Bayu. Sekali muncak sekitar 6 sampai 7 menit.
+
+## Main online
+
+Isi nama dulu, nanti namanya muncul di atas kepala avatar lo dan kelihatan sama semua pemain.
+
+- **Main online**: langsung gabung sama siapa aja yang lagi main. Satu room isinya sampai 8 orang, kalau penuh pindah ke room berikutnya.
+- **Ajak teman**: bikin room sendiri, kirim linknya, lalu start bareng pakai hitung mundur.
+- **Main sendiri**: lawan Bayu, tanpa koneksi ke pemain lain.
+
+Rintangan tiap pemain beda-beda, dan antar pemain nggak saling nabrak.
+
+Game ini nggak punya server sendiri. Browser para pemain nyambung langsung satu sama lain (WebRTC), dan relay Nostr publik cuma dipakai buat saling nemuin. Artinya alamat IP lo bisa kelihatan sama pemain lain di room yang sama, dan sebagian jaringan bisa ngeblok koneksinya.
 
 ## Kontrol
 
@@ -20,7 +32,7 @@ Game pendakian 3D dari Cemoro Lawang sampai puncak Gunung Bromo. Karakternya lo 
 
 | Tahap | Rintangan |
 | --- | --- |
-| Cemoro Lawang | Jip dari depan dan belakang, kayu tumbang, batu |
+| Cemoro Lawang | Jip dari depan, kayu tumbang, batu |
 | Lautan Pasir | Retakan lahar, jip dan kuda yang nyebrang |
 | Badai Pasir | Angin kencang, tahan sambil nunduk |
 | Lereng Abu | Batu guling, kuda, dan pendaki yang turun |
@@ -45,13 +57,14 @@ Lalu buka http://localhost:8000.
 ## Isi folder
 
 - `js/utama.js`: alur main, gerak pemain, Bayu, kamera, dan tampilan. Kecepatan dan napas diatur di `gerakPemain`.
+- `js/bareng.js`: koneksi antar pemain, room, dan posisi pemain lain.
 - `js/rintangan.js`: semua rintangan dan posisinya di jalur.
 - `js/medan.js`: gunung, jalur, retakan, dan tangga.
 - `js/orang.js`: gerak orang, kuda, dan jip.
 - `js/tumbuhan.js`: rumput, cemara, dan batu. `js/hiasan.js`: pura, warung, papan nama, dan bendera.
 - `js/suasana.js`: langit, matahari, dan kabut. `js/partikel.js`: asap dan debu. `js/efek.js`: bloom, buram gerak, dan warna.
 - `js/suara.js`: semua suara dan musik, dibuat langsung di browser. `js/muat.js`: pemuat aset.
-- `aset/`: model, tekstur, langit, dan peta tinggi. `vendor/`: three.js.
+- `aset/`: model, tekstur, langit, dan peta tinggi. `vendor/`: three.js dan Trystero.
 - `alat/`: skrip Python dan Blender buat bikin `aset/`. Bahan mentahnya (Rocketbox dan Poly Haven) nggak ikut disimpan dan harus ditaruh dulu di `alat/kerja/`. Nggak dibutuhin buat main.
 
 Gunung dan jalurnya dibuat ulang buat game, bukan peta pendakian asli.
@@ -66,4 +79,5 @@ Baca [ATURAN.md](ATURAN.md) sebelum ngedit atau main di localhost.
 - Orang, kuda, dan gerakannya: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, lihat `vendor/LICENSE-rocketbox.txt`), diubah buat game ini
 - Tekstur, langit, batu, rumput, semak, dan bahan pohon: [Poly Haven](https://polyhaven.com) (CC0)
 - Mesin 3D: [three.js](https://threejs.org) (MIT, lihat `vendor/LICENSE-three.txt`)
+- Koneksi online: [Trystero](https://github.com/dmotz/trystero) (MIT, lihat `vendor/LICENSE-trystero.txt`)
 - Huruf: Inter (SIL OFL)

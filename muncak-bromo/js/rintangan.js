@@ -73,8 +73,8 @@ export function buatRintangan({ scene, med, aset, tumbuhan, asap, suara, acara }
   function perbarui(dt, p, main) {
     const ps = p.s; if (!isiJalur && ps > 640) isiArus();
     if (main) {
-      // jip di jalan desa
-      if (ps > 22 && ps < M.lantai - 45) { jj -= dt; if (jj < 0) { const b = ambil('jip'); if (b) { const depan = Math.random() < .62; b.mulai({ s: depan ? ps + 92 : ps - 40, d: depan ? 1.35 : -1.35, laju: depan ? 9 : 10.5, arah: depan ? -1 : 1, akhir: depan ? ps - 30 : ps + 130 }); if (!depan) suara.klakson(.5); b.klak = depan; } jj = R(5.5, 8); } }
+      // jip di jalan desa: selalu datang dari depan, di sisi kanan
+      if (ps > 22 && ps < M.lantai - 45) { jj -= dt; if (jj < 0) { const b = ambil('jip'); if (b) { b.mulai({ s: ps + 92, d: 1.35, laju: 9, arah: -1, akhir: ps - 30 }); b.klak = true; } jj = R(9, 13); } }
       LINTAS.forEach((L, i) => { lt[i] -= dt; if (ps > L.s - 44 && ps < L.s + 1 && lt[i] <= 0) { let ada = 0; for (let k = 0; k < L.n; k++) { const b = ambil(L.jenis); if (!b) break; ada++; b.mulai({ mode: 'silang', s: L.s + k * .8, m: L.m, d: -L.arah * (46 + k * L.sela), arah: L.arah, laju: L.laju * R(.95, 1.05) }); } if (ada) lt[i] = L.jenis === 'jip' ? 13 : 12; } });
       // kuda menuruni lereng
       if (ps > 752 && ps < 985) { lt.k = (lt.k ?? 1) - dt; if (lt.k < 0) { const b = ambil('kuda'); if (b) { b.mulai({ s: Math.min(1040, ps + 62), d: gilir * 1.45, arah: -1, laju: 3.4, akhir: ps - 25 }); gilir *= -1; } lt.k = R(6, 8.5); } }

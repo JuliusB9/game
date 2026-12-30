@@ -17,8 +17,9 @@
 <body>
 <canvas id="layar" aria-label="Dunia permainan"></canvas>
 
+<div id="namaNama" aria-hidden="true"></div>
 <div id="hud" hidden>
-  <div id="waktu"><b>0,0</b><span></span></div>
+  <div id="waktu"><b>0,0</b><span></span><em id="online"></em></div>
   <div id="tinggi"><b>2.217</b> <i>mdpl</i><div id="napas"><u></u></div></div>
   <div id="rival"></div>
   <div id="poin">0</div>
@@ -27,6 +28,7 @@
 <div id="letup" aria-live="polite"></div>
 <div id="tahap"><b></b><span></span></div>
 <div id="awas" aria-live="assertive"></div>
+<div id="kabar" aria-live="polite"></div>
 
 <div id="alat">
   <button id="tSuara" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="g" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.8 7.8 0 0 1 0 11"/></svg></button>
@@ -52,15 +54,34 @@
   <p id="menuTeks">Dari Cemoro Lawang sampai bibir kawah, 2.329 mdpl</p>
   <div id="muat"><i></i><span>Nyiapin gunungnya</span></div>
   <div id="siap" hidden>
-    <button id="bMulai">Mulai muncak</button>
+    <div id="barengMenu">
+      <label for="nama">Nama lu</label>
+      <input id="nama" maxlength="14" autocomplete="nickname" spellcheck="false" enterkeyhint="go" placeholder="Tulis nama">
+      <p id="namaSalah" hidden>Isi nama dulu, biar yang lain tau itu lu.</p>
+    </div>
+    <button id="bMulai">Main online</button>
+    <div class="baris"><button id="bAjak" class="tipis">Ajak teman</button><button id="bSendiri" class="tipis">Main sendiri</button></div>
+    <p id="barengLuar" hidden>Main bareng cuma ada di <a href="https://juliusb9.github.io/game/muncak-bromo/" target="_blank" rel="noopener">juliusb9.github.io/game/muncak-bromo</a></p>
     <p class="kunci"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> jalan <kbd>Shift</kbd> lari <kbd>Spasi</kbd> loncat <kbd>C</kbd> nunduk</p>
     <p class="sentuh">Tombol kiri buat jalan, tombol kanan buat lari, loncat, dan nunduk. Geser layar buat nengok.</p>
   </div>
 </main>
 
+<section id="ruang" hidden>
+  <h2>Muncak bareng</h2>
+  <p id="ruangStatus" aria-live="polite"></p>
+  <p id="ruangTautan"></p>
+  <button id="bSalin" class="tipis">Salin link</button>
+  <ul id="ruangOrang"></ul>
+  <button id="bStart" disabled>Mulai bareng</button>
+  <button id="bBatal" class="tipis">Keluar ruang</button>
+</section>
+
 <section id="hasil" hidden>
   <h2></h2><p id="selisih"></p>
   <dl><div><dt id="hWaktu"></dt><dd id="lWaktu"></dd></div><div><dt id="hPoin"></dt><dd id="lPoin"></dd></div><div><dt id="hJatuh"></dt><dd>jatuh</dd></div></dl>
+  <ol id="papan" hidden></ol>
+  <button id="bStart2" class="utama" hidden>Start bareng lagi</button>
   <button id="bLagi">Muncak lagi</button>
 </section>
 
@@ -69,7 +90,7 @@
   <button id="bLanjut">Lanjut muncak</button>
   <button id="bUlang" class="tipis">Ulang dari bawah</button>
   <button id="bGrafis" class="tipis">Grafis: otomatis</button>
-  <p class="kredit">Karakter dan kuda: Microsoft Rocketbox (MIT). Tekstur, langit, batu: Poly Haven (CC0). Mesin 3D: three.js (MIT).</p>
+  <p class="kredit">Karakter dan kuda: Microsoft Rocketbox (MIT). Tekstur, langit, batu: Poly Haven (CC0). Mesin 3D: three.js (MIT). Online: Trystero (MIT).</p>
 </section>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
