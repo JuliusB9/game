@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!--
+  Game by JuliusB9
+  Mau ngedit atau pakai kode ini? Subscribe dulu buat support creator: https://youtube.com/@beone99
+  Aturan lengkap ada di ATURAN.md
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Muncak Bromo</title>
+<meta name="claude:search" content="Game pendakian 3D ke puncak Gunung Bromo, dimainkan di browser. Pemain menggerakkan pendaki maju, mundur, kiri, dan kanan dengan tombol layar atau keyboard, dari Cemoro Lawang lewat lautan pasir dan tangga sampai bibir kawah, sambil menghindari jip, kuda, badai pasir, dan batu guling. Gaya fotorealistis cahaya pagi dengan HUD putih tipis. Hiking game, Mount Bromo climbing adventure.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/gaya.css">
+</head>
+<body>
+<canvas id="layar" aria-label="Dunia permainan"></canvas>
+
+<div id="hud" hidden>
+  <div id="waktu"><b>0,0</b><span></span></div>
+  <div id="tinggi"><b>2.217</b> <i>mdpl</i><div id="napas"><u></u></div></div>
+  <div id="rival"></div>
+  <div id="poin">0</div>
+  <svg id="peta" viewBox="0 0 60 120" aria-hidden="true"><path id="petaGaris" fill="none"/><path id="petaLewat" fill="none"/><circle id="titikRival" r="3"/><circle id="titikKita" r="3.6"/></svg>
+</div>
+<div id="letup" aria-live="polite"></div>
+<div id="tahap"><b></b><span></span></div>
+<div id="awas" aria-live="assertive"></div>
+
+<div id="alat">
+  <button id="tSuara" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="g" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.8 7.8 0 0 1 0 11"/></svg></button>
+  <button id="tJeda" aria-label="Jeda" hidden><svg viewBox="0 0 24 24"><path d="M8 5.500v13M16 5.500v13" class="g t"/></svg></button>
+</div>
+
+<div id="kendali" hidden>
+  <div id="arah" role="group" aria-label="Tombol gerak">
+    <span data-a="maju"><svg viewBox="0 0 24 24"><path d="M5.5 15 12 8.5 18.5 15"/></svg></span>
+    <span data-a="kiri"><svg viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></span>
+    <span data-a="kanan"><svg viewBox="0 0 24 24"><path d="M9 5.500l6.5 6.500L9 18.5"/></svg></span>
+    <span data-a="mundur"><svg viewBox="0 0 24 24"><path d="M5.5 9l6.5 6.500L18.5 9"/></svg></span>
+  </div>
+  <div id="aksi">
+    <button id="bNunduk">Nunduk</button>
+    <button id="bLari">Lari</button>
+    <button id="bLoncat">Loncat</button>
+  </div>
+</div>
+
+<main id="menu">
+  <h1>Muncak Bromo</h1>
+  <p id="menuTeks">Dari Cemoro Lawang sampai bibir kawah, 2.329 mdpl</p>
+  <div id="muat"><i></i><span>Nyiapin gunungnya</span></div>
+  <div id="siap" hidden>
+    <button id="bMulai">Mulai muncak</button>
+    <p class="kunci"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> jalan <kbd>Shift</kbd> lari <kbd>Spasi</kbd> loncat <kbd>C</kbd> nunduk</p>
+    <p class="sentuh">Tombol kiri buat jalan, tombol kanan buat lari, loncat, dan nunduk. Geser layar buat nengok.</p>
+  </div>
+</main>
+
+<section id="hasil" hidden>
+  <h2></h2><p id="selisih"></p>
+  <dl><div><dt id="hWaktu"></dt><dd id="lWaktu"></dd></div><div><dt id="hPoin"></dt><dd id="lPoin"></dd></div><div><dt id="hJatuh"></dt><dd>jatuh</dd></div></dl>
+  <button id="bLagi">Muncak lagi</button>
+</section>
+
+<section id="jeda" hidden>
+  <h2>Istirahat dulu</h2>
+  <button id="bLanjut">Lanjut muncak</button>
+  <button id="bUlang" class="tipis">Ulang dari bawah</button>
+  <button id="bGrafis" class="tipis">Grafis: otomatis</button>
+  <p class="kredit">Karakter dan kuda: Microsoft Rocketbox (MIT). Tekstur, langit, batu: Poly Haven (CC0). Mesin 3D: three.js (MIT).</p>
+</section>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="js/utama.js"></script>
+</body>
+</html>
