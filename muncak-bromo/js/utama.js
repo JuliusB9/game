@@ -10,7 +10,7 @@ import { Orang, siapkanKlip } from './orang.js';
 import { buatRintangan } from './rintangan.js';
 import { buatHiasan } from './hiasan.js';
 import { suara } from './suara.js';
-import { buatBareng, bisaOnline, kodeBaru, rapikanNama } from './bareng.js';
+import { buatBareng, bisaOnline, kodeBaru, bacaKode, rapikanNama } from './bareng.js';
 
 const $ = i => document.getElementById(i), jepit = (x, a, b) => Math.min(b, Math.max(a, x)), R = (a, b) => a + (b - a) * Math.random();
 const simpan = { baca() { try { return JSON.parse(localStorage.getItem('muncak-bromo:v1')) || {}; } catch { return {}; } }, tulis(o) { try { localStorage.setItem('muncak-bromo:v1', JSON.stringify({ ...this.baca(), ...o })); } catch { } } };
@@ -139,7 +139,7 @@ function gerakRival(dt) {
 // ---------- main bareng
 let hasilKu = 0, hitung = 0, papanNama = null, kabarT = 0, nama = rapikanNama(simpan.baca().nama);
 const sendirian = () => ![...bareng.teman.values()].some(t => t.kini);
-const kabar = s => { const e = $('kabar'); e.textContent = s; e.classList.add('ada'); clearTimeout(kabarT); kabarT = setTimeout(() => e.classList.remove('ada'), 3200); };
+const kabar = s => { if (keadaan === 'menu') return; const e = $('kabar'); e.textContent = s; e.classList.add('ada'); clearTimeout(kabarT); kabarT = setTimeout(() => e.classList.remove('ada'), 3200); };
 const cadangan = {}; // avatar dipakai ulang kalau pemainnya keluar
 const bareng = buatBareng({
   profil: () => ({ nama, hasil: hasilKu }), ubah: gambarRuang,
@@ -162,7 +162,7 @@ function taruhNama() { papanNama.visible = bareng.aktif && !!nama && (keadaan ==
 setInterval(() => { if (!$('ruang').hidden) { for (const t of bareng.teman.values()) bareng.posisi(t); gambarRuang(); } if (bareng.aktif && (keadaan === 'jeda' || document.hidden) && keadaan !== 'menu') kirimKeadaan(0, true); }, 2500); // tetap kelihatan waktu jeda
 const kirimKeadaan = (dt, paksa) => bareng.kirim(dt, { s: p.s, d: p.d, y: p.pos.y, v: paksa ? 0 : p.v, hadap: p.hadap, waktu, bendera: (p.nunduk ? 1 : 0) | (p.diTanah ? 0 : 2) | (p.jatuhT > .55 ? 4 : 0) | (keadaan === 'puncak' ? 8 : 0) | (p.ngos ? 16 : 0) }, paksa);
 function hudRival() {
-  const L = [...bareng.teman.values()].filter(t => t.kini), arah = j => Math.abs(j) < 1.5 ? 'di samping lu' : `${Math.abs(j).toFixed(0)} m di ${j > 0 ? 'depan' : 'belakang'}`; $('titikRival').style.display = L.length ? 'none' : ''; $('online').textContent = bareng.aktif ? (L.length ? `${L.length + 1} pendaki online` : { nyambung: 'Nyambungin...', 'nyambung-ok': 'Online', sepi: 'Online, belum ada yang lain', gagal: 'Gagal online', terhalang: 'Koneksi ke pemain lain terhalang' }[bareng.status] || 'Online') : '';
+  const L = [...bareng.teman.values()].filter(t => t.kini), arah = j => Math.abs(j) < 1.5 ? 'di samping lu' : `${Math.abs(j).toFixed(0)} m di ${j > 0 ? 'depan' : 'belakang'}`; $('titikRival').style.display = L.length ? 'none' : ''; $('online').textContent = bareng.status !== 'mati' ? (L.length ? `${L.length + 1} pendaki online` : { nyambung: 'Nyambungin...', 'nyambung-ok': 'Online', sepi: 'Online, belum ada yang lain', gagal: 'Gagal online, main sendiri dulu', penuh: '' }[bareng.status] ?? 'Online') : '';
   if (!L.length) { $('rival').textContent = rv.selesai ? `${RIVAL} udah di puncak` : `${RIVAL} ${arah(rv.s - p.s)}`; return; }
   L.sort((a, b) => Math.abs(a.kini.s - p.s) - Math.abs(b.kini.s - p.s)); const pos = 1 + L.filter(t => t.kini.s > p.s + .3).length; $('rival').textContent = `${L[0].nama} ${arah(L[0].kini.s - p.s)}, posisi ${pos} dari ${L.length + 1}`;
 }
@@ -174,20 +174,23 @@ const lagiNanjak = () => [...bareng.teman.values()].some(t => t.kini && !t.hasil
 function startBareng() { if (!med) return; if (keadaan === 'jeda') $('jeda').hidden = true; suara.mulai(); mulaiUlang(); const id = [...bareng.teman.keys(), bareng.id].sort(); p.d = (id.indexOf(bareng.id) - (id.length - 1) / 2) * .85; p.sisi = 0; for (const t of bareng.teman.values()) { t.hasil = 0; t.data.length = 0; } main(); hitam = .8; hitung = 5; hitungMundur.n = 6; }
 function hitungMundur(dt) { hitung -= dt; const n = Math.ceil(hitung); if (n === hitungMundur.n) return; hitungMundur.n = n; if (n > 0) { letup(String(n), 'Siap-siap'); suara.poin(-5); } else { letup('Gas!', 'Duluan ke puncak'); suara.poin(4); } }
 function cekNama() { nama = rapikanNama($('nama').value); $('nama').value = nama; $('namaSalah').hidden = !!nama; if (!nama) { $('nama').focus(); return false; } simpan.tulis({ nama }); return true; }
-const kodeURL = () => (/ruang=([a-z0-9]{4,12})/i.exec(location.hash) || [])[1]?.toLowerCase();
+const kodeURL = () => /ruang=/i.test(location.hash) ? bacaKode(location.hash) : null; let tamu = false;
 const tautan = () => location.href.split('#')[0] + '#ruang=' + bareng.kode;
 function gambarRuang() {
-  if ($('ruang').hidden && keadaan === 'menu' && !bareng?.aktif) return; const L = [...bareng.teman.values()]; $('ruangTautan').textContent = bareng.kode ? tautan().replace(/^https?:\/\//, '') : '';
+  if ($('ruang').hidden && keadaan === 'menu' && !bareng?.aktif) return; const L = [...bareng.teman.values()]; $('ruangTautan').textContent = bareng.kode ? tautan().replace(/^https?:\/\//, '') : ''; $('ruangKode').textContent = (bareng.kode || '').toUpperCase();
   $('ruangOrang').replaceChildren(...[(nama || 'Lu') + ' (lu)', ...L.map(t => t.nama)].map(n => { const li = document.createElement('li'); li.textContent = n; return li; }));
-  $('ruangStatus').textContent = { nyambung: 'Lagi nyambungin...', penuh: `Ruang ini udah penuh, maksimal ${bareng.maks} orang.`, gagal: 'Nggak bisa nyambung. Cek internet lu, terus coba lagi.', terhalang: 'Ada pemain, tapi jaringannya saling ngeblok. Coba pindah dari data seluler ke Wi-Fi, atau sebaliknya.' }[bareng.status] || (lagiNanjak() ? 'Yang lain udah nanjak. Susul mereka!' : L.length ? `${L.length + 1} orang siap. Siapa aja bisa mulai.` : 'Kirim link ini ke teman, terus tunggu mereka masuk.');
+  $('ruangStatus').textContent = { nyambung: 'Lagi nyambungin...', penuh: `Ruang ini udah penuh, maksimal ${bareng.maks} orang.`, gagal: 'Nggak bisa nyambung. Cek internet lu, terus coba lagi.' }[bareng.status] || (lagiNanjak() ? 'Yang lain udah nanjak. Susul mereka!' : L.length ? `${L.length + 1} orang siap. Siapa aja bisa mulai.` : tamu ? 'Belum ada orang di room ini. Tunggu temen lu, atau cek lagi kodenya.' : 'Kirim kode atau link ini ke teman, terus tunggu mereka masuk.');
   $('bStart').disabled = !L.length; $('bStart').textContent = lagiNanjak() ? 'Susul' : 'Mulai bareng'; $('bStart2').hidden = !(bareng.kode && L.length);
 }
-function bukaRuang(k) { if (!cekNama()) return; suara.mulai(); $('menu').hidden = true; $('ruang').hidden = false; $('bSalin').textContent = 'Salin link'; bareng.privat(k); history.replaceState(null, '', '#ruang=' + k); gambarRuang(); }
-{ const k = kodeURL(); $('nama').value = nama; if (!bisaOnline) { $('barengMenu').hidden = $('bAjak').parentElement.hidden = true; $('barengLuar').hidden = false; $('bMulai').textContent = 'Mulai muncak'; $('bMulai').onclick = mulai; }
-  else { $('bMulai').textContent = k ? 'Masuk ruang teman' : 'Main online'; $('bMulai').onclick = () => { const r = kodeURL(); if (r) return bukaRuang(r); if (!cekNama()) return; p.d = R(-1.8, 1.8); bareng.umum(); mulai(); }; $('bAjak').onclick = () => bukaRuang(kodeBaru()); $('bSendiri').onclick = () => { bareng.keluar(); mulai(); }; if (k) $('bAjak').hidden = true; }
-  const go = () => { if (!lagiNanjak()) bareng.ajakMulai(); startBareng(); }; $('bStart').onclick = $('bStart2').onclick = go; $('bBatal').onclick = () => { bareng.keluar(); history.replaceState(null, '', location.pathname + location.search); $('bMulai').textContent = 'Main online'; $('bAjak').hidden = false; $('ruang').hidden = true; $('menu').hidden = false; };
+function bukaRuang(k, ikut) { if (!cekNama()) return; tamu = !!ikut; suara.mulai(); $('menu').hidden = true; $('ruang').hidden = false; $('bSalin').textContent = 'Salin link'; bareng.privat(k); history.replaceState(null, '', '#ruang=' + k); gambarRuang(); }
+{ const k = kodeURL(); $('nama').value = nama; if (!bisaOnline) { $('barengMenu').hidden = $('pilihan').hidden = true; $('barengLuar').hidden = false; $('bMulai').textContent = 'Mulai muncak'; $('bMulai').onclick = mulai; }
+  else { $('bMulai').textContent = k ? 'Masuk ruang teman' : 'Main online'; $('bMulai').onclick = () => { const r = kodeURL(); if (r) return bukaRuang(r, true); if (!cekNama()) return; p.d = R(-1.8, 1.8); bareng.umum(); mulai(); }; $('bAjak').onclick = () => bukaRuang(kodeBaru()); $('bSendiri').onclick = () => { bareng.keluar(); mulai(); }; if (k) $('bAjak').hidden = $('bKode').hidden = true;
+    const isiKode = x => { $('kodeMasuk').hidden = !x; $('bMulai').hidden = $('pilihan').hidden = x; $('kodeSalah').hidden = true; if (x) (rapikanNama($('nama').value) ? $('kode') : $('nama')).focus(); }; $('bKode').onclick = () => isiKode(true); $('bKodeBatal').onclick = () => isiKode(false);
+    $('bMasuk').onclick = () => { if (!cekNama()) return; const r = bacaKode($('kode').value); $('kodeSalah').hidden = !!r; if (!r) return $('kode').focus(); isiKode(false); bukaRuang(r, true); }; $('kode').onkeydown = e => { if (e.key === 'Enter') $('bMasuk').click(); };
+    setTimeout(() => bareng.sambung().catch(() => { }), k ? 0 : 2500); }
+  const go = () => { if (!lagiNanjak()) bareng.ajakMulai(); startBareng(); }; $('bStart').onclick = $('bStart2').onclick = go; $('bBatal').onclick = () => { bareng.keluar(); history.replaceState(null, '', location.pathname + location.search); $('bMulai').textContent = 'Main online'; $('bAjak').hidden = $('bKode').hidden = false; $('ruang').hidden = true; $('menu').hidden = false; };
   $('bSalin').onclick = async () => { const u = tautan(); try { if (sentuh && navigator.share) await navigator.share({ title: 'Muncak Bromo', text: 'Muncak Bromo bareng yuk', url: u }); else { await navigator.clipboard.writeText(u); $('bSalin').textContent = 'Udah kesalin'; } } catch (e) { if (e?.name !== 'AbortError') $('bSalin').textContent = 'Tahan link di atas buat nyalin'; } };
-  $('nama').onkeydown = e => { if (e.key === 'Enter') $('bMulai').click(); }; addEventListener('pagehide', () => bareng.keluar()); addEventListener('hashchange', () => { if (keadaan === 'menu' && $('ruang').hidden && bisaOnline) $('bMulai').textContent = kodeURL() ? 'Masuk ruang teman' : 'Main online'; }); }
+  $('nama').onkeydown = e => { if (e.key === 'Enter') ($('kodeMasuk').hidden ? $('bMulai') : $('kode').value ? $('bMasuk') : $('kode'))[$('kodeMasuk').hidden || $('kode').value ? 'click' : 'focus'](); }; addEventListener('hashchange', () => { if (keadaan === 'menu' && $('ruang').hidden && bisaOnline) $('bMulai').textContent = kodeURL() ? 'Masuk ruang teman' : 'Main online'; }); }
 
 // ---------- kamera
 const ar = new T.Vector3(), tj = new T.Vector3(), tp = new T.Vector3(); let sudutHalus = null;
