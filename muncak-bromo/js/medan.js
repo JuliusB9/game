@@ -68,7 +68,9 @@ export function buatMedan(scene, d, tek, mutu, b64) {
   const tinggi = (x, z) => { const q = dekat(x, z); let h = dasar(x, z); if (q && Math.abs(q.d) < 29 && q.l < 30) h += detail(q.s, q.d); return h; };
 
   // ---- material tanah
-  const uT = { tD: { value: tek.tD }, tN: { value: tek.tN }, mTopeng: { value: tek.topeng }, mNormal: { value: tek.normal }, uLantai: { value: M.lantai }, uTangga: { value: new T.Vector2(M.kakiTangga, M.puncakTangga) } };
+  const acakT = new Uint8Array(65536); { let a = 7; for (let i = 0; i < 65536; i++) { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; acakT[i] = a >>> 24; } }
+  const tDr = new T.DataTexture(acakT, 256, 256, T.RedFormat); tDr.wrapS = tDr.wrapT = T.RepeatWrapping; tDr.minFilter = tDr.magFilter = T.LinearFilter; tDr.needsUpdate = true;
+  const hemat = mutu.tanah < 2, uT = { tDr: { value: tDr }, tD: { value: tek.tD }, tN: { value: tek.tN }, mTopeng: { value: tek.topeng }, mNormal: { value: tek.normal }, uLantai: { value: M.lantai }, uTangga: { value: new T.Vector2(M.kakiTangga, M.puncakTangga) } };
   const mat = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 });
   mat.onBeforeCompile = s => {
     pasang(s); Object.assign(s.uniforms, uT);
@@ -76,18 +78,22 @@ export function buatMedan(scene, d, tek, mutu, b64) {
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pita.z > .5 ? normal : vec3( 0., 1., 0. ); vNo = objectNormal; vPita = pita;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform mediump sampler2DArray tD, tN; uniform sampler2D mTopeng, mNormal; uniform float uLantai; uniform vec2 uTangga; varying vec3 vPita, vNo;
-      float hs( vec2 p ){ p = fract( p*vec2( .1031, .1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y )*p.x ); }
-      float dr( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f *= f*( 3. - 2.*f ); return mix( mix( hs( i ), hs( i + vec2( 1, 0 ) ), f.x ), mix( hs( i + vec2( 0, 1 ) ), hs( i + 1. ), f.x ), f.y ); }
+      uniform sampler2D tDr; float dr( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f *= f*( 3. - 2.*f ); return textureLod( tDr, ( i + f + .5 )/256., 0. ).r; }
       float fbm( vec2 p ){ return dr( p )*.53 + dr( p*2.13 + 7. )*.28 + dr( p*4.4 + 3. )*.19; }
       vec3 gN; float gR, gAO;
-      void lap( float id, float w, vec2 uv, vec2 dx, vec2 dy, float k, inout vec3 c, inout vec3 nr, inout float W ){ if( w < .015 ) return;
+${hemat ? `      float gJd; void lap( float id, float w, vec2 uv, vec2 dx, vec2 dy, float k, inout vec3 c, inout vec3 nr, inout float W ){ if( w < ${mutu.tanah ? '.04' : '.08'} ) return;
+        float lx = length( dx ), ly = length( dy ), lod = .5*log2( max( lx*ly, 1e-12 ) ) + ${Math.log2(mutu.tekstur).toFixed(1)} + .3, far = clamp( lx*14., 0., 1. ); vec3 a = textureLod( tD, vec3( uv, id ), lod ).rgb;
+        vec3 b = textureLod( tD, vec3( uv.yx*.173 + .37, id ), lod - 2.53 ).rgb; float lb = dot( b, vec3( .333 ) );
+        a = mix( a*( .55 + lb*3.0 ), b, far*.35 ); float ww = w*( .35 + dot( a, vec3( .333 ) )*4.*k );
+        float nk = 1. - smoothstep( ${mutu.tanah ? '40., 75.' : '18., 36.'}, gJd ); vec3 q = vec3( 0., 0., .5 ); if( nk > .0 ){ q = textureLod( tN, vec3( uv, id ), lod ).rgb; q.xy = ( q.xy*2. - 1. )*k*nk; q.z = mix( .5, q.z, nk ); }
+        c += a*ww; nr += q*ww; W += ww; }` : `      void lap( float id, float w, vec2 uv, vec2 dx, vec2 dy, float k, inout vec3 c, inout vec3 nr, inout float W ){ if( w < .015 ) return;
         vec3 a = textureGrad( tD, vec3( uv, id ), dx, dy ).rgb; float far = clamp( length( dx )*14., 0., 1. );
         vec2 u2 = uv.yx*.173 + .37; vec3 b = textureGrad( tD, vec3( u2, id ), dx.yx*.173, dy.yx*.173 ).rgb; float lb = dot( b, vec3( .333 ) );
         a = mix( a*( .55 + lb*3.0 ), b, far*.35 ); float l = dot( a, vec3( .333 ) ); float ww = w*( .35 + l*4.*k );
-        c += a*ww; vec3 q = textureGrad( tN, vec3( uv, id ), dx, dy ).rgb; q.xy = ( q.xy*2. - 1. )*k; nr += q*ww; W += ww; }`)
+        c += a*ww; vec3 q = textureGrad( tN, vec3( uv, id ), dx, dy ).rgb; q.xy = ( q.xy*2. - 1. )*k; nr += q*ww; W += ww; }`}`)
       .replace('#include <map_fragment>', `
       { vec3 w = vDunia; vec2 mu = ( w.xz - vec2( -1024., -1174. ) )/2048.; vec3 tp = texture2D( mTopeng, mu ).rgb; vec3 bn = texture2D( mNormal, mu + .25/1024. ).rgb; vec3 nb = normalize( vec3( bn.x*2. - 1., bn.z, bn.y*2. - 1. ) );
-        float pt = vPita.z; vec3 nv = normalize( vNo ); float jd = length( w - uMata );
+        float pt = vPita.z; vec3 nv = normalize( vNo ); float jd = length( w - uMata ); ${hemat ? 'gJd = jd;' : ''}
         nb = normalize( mix( nb, nv, pt*( 1. - smoothstep( 22., 30., abs( vPita.y ) ) ) ) );
         float n1 = fbm( w.xz*.045 ), n2 = fbm( w.xz*.31 ), n3 = fbm( w.xz*1.7 ); float sl = 1. - nb.y; float s = vPita.x, d = vPita.y;
         float wR = smoothstep( .16, .34, sl + ( n2 - .5 )*.14 ); float wG = tp.r*smoothstep( .28, .62, n2*.55 + n1*.35 + tp.r*.35 )*( 1. - wR*.75 ); float wK = clamp( smoothstep( .05, .16, sl + ( n2 - .5 )*.16 ) + tp.b*.55*smoothstep( .4, .7, n2 ) + smoothstep( .60, .74, n1 )*.55, 0., 1. );
@@ -117,28 +123,35 @@ export function buatMedan(scene, d, tek, mutu, b64) {
 
   const grup = new T.Group(); scene.add(grup);
   const jadi = (pos, idx, extra = {}) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); for (const k in extra) g.setAttribute(k, new T.BufferAttribute(extra[k], 3)); g.setIndex(new T.BufferAttribute(idx, 1)); return g; };
-  // petak dasar
+  // petak dasar. Tiap petak punya beberapa kerapatan (indeks beda, titik sama); lod() memilih menurut jarak kamera
+  const petakLod = [], idxLod = new Map(), indeks = (m, t) => { const kunci = m + ':' + t; let g = idxLod.get(kunci); if (!g) { const w = m + 3, c = [0]; for (let i = 0; i <= m; i += t) c.push(1 + i); c.push(m + 2); const a = new Uint32Array((c.length - 1) ** 2 * 6); let k = 0; for (let y = 0; y < c.length - 1; y++) for (let x = 0; x < c.length - 1; x++) { const p = c[y] * w + c[x], q = c[y] * w + c[x + 1], r = c[y + 1] * w + c[x], u = c[y + 1] * w + c[x + 1]; a[k++] = p; a[k++] = r; a[k++] = q; a[k++] = q; a[k++] = r; a[k++] = u; } idxLod.set(kunci, g = new T.BufferAttribute(a, 1)); } return g; };
+  const jauhG = new Map();
   const S = 64, petak = 16;
   for (let cj = 0; cj < petak; cj++) for (let ci = 0; ci < petak; ci++) {
     let dm = 999; const mx = I.x0 + (ci + .5) * S * sel, mz = I.z0 + (cj + .5) * S * sel; for (let q = 0; q <= N; q += 12) dm = Math.min(dm, Math.max(Math.abs(mx - J.x[q]), Math.abs(mz - J.z[q])) - 64);
-    const st = dm < 90 ? 1 : dm < 420 ? 2 : 4, m = S / st, w = m + 3, pos = new Float32Array(w * w * 3), nol = new Float32Array(w * w * 3), idx = new Uint32Array((w - 1) * (w - 1) * 6); let k = 0;
+    const st = dm < 90 ? 1 : dm < 420 ? 2 : 4, m = S / st, w = m + 3, pos = new Float32Array(w * w * 3); let k = 0;
     for (let b = -1; b <= m + 1; b++) for (let a = -1; a <= m + 1; a++) {
       const ka = Math.min(m, Math.max(0, a)), kb = Math.min(m, Math.max(0, b)), i = Math.min(n - 1, ci * S + ka * st), j = Math.min(n - 1, cj * S + kb * st), q = j * n + i;
       let y = H[q]; if (jr[q] < 29) y -= Math.min(5, (29 - jr[q]) * 1.2); if (ka !== a || kb !== b) y -= st * 3;
       pos[k++] = I.x0 + i * sel; pos[k++] = y; pos[k++] = I.z0 + j * sel;
     }
-    k = 0; for (let b = 0; b < w - 1; b++) for (let a = 0; a < w - 1; a++) { const q = b * w + a; idx[k++] = q; idx[k++] = q + w; idx[k++] = q + 1; idx[k++] = q + 1; idx[k++] = q + w; idx[k++] = q + w + 1; }
-    const e = new T.Mesh(jadi(pos, idx, { pita: nol, normal: nol }), mat); e.receiveShadow = st === 1; e.castShadow = false; e.matrixAutoUpdate = false; grup.add(e);
+    if (st === 4) { const n4 = (cj >> 2) * 4 + (ci >> 2); (jauhG.get(n4) || jauhG.set(n4, []).get(n4)).push([pos, w]); continue; }
+    const nol = new Float32Array(w * w * 3), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('pita', new T.BufferAttribute(nol, 3)); g.setAttribute('normal', new T.BufferAttribute(nol, 3)); g.setIndex(indeks(m, 1));
+    const e = new T.Mesh(g, mat); e.receiveShadow = st === 1; e.castShadow = false; e.matrixAutoUpdate = false; grup.add(e); petakLod.push({ e, x: mx, z: mz, r: S * sel * .5, st, t: 1, pilih: t => indeks(m, t) });
   }
+  for (const L of jauhG.values()) { let v = 0, n6 = 0; for (const [, w] of L) { v += w * w; n6 += (w - 1) * (w - 1) * 6; } const pos = new Float32Array(v * 3), nol = new Float32Array(v * 3), idx = new Uint32Array(n6); let o = 0, k = 0;
+    for (const [p, w] of L) { pos.set(p, o * 3); for (let b = 0; b < w - 1; b++) for (let a = 0; a < w - 1; a++) { const q = o + b * w + a; idx[k++] = q; idx[k++] = q + w; idx[k++] = q + 1; idx[k++] = q + 1; idx[k++] = q + w; idx[k++] = q + w + 1; } o += w * w; }
+    const e = new T.Mesh(jadi(pos, idx, { pita: nol, normal: nol }), mat); e.castShadow = e.receiveShadow = false; e.matrixAutoUpdate = false; grup.add(e); }
   // pita jalur
   const baris = []; for (let s = -6; s < N + 14;) { baris.push(s); let g = .6; for (const r of RETAK) if (Math.abs(s - r.s) < 2.6) g = .16; s += g; }
   const nk = KOLOM.length, blok = 72; const nor = (s, dd, o) => { const e = .12, a = tinggiSD(s + e, dd), b = tinggiSD(s - e, dd), c = tinggiSD(s, dd + e), f = tinggiSD(s, dd - e); kerangka(s, F); const gs = (a - b) / (2 * e), gd = (c - f) / (2 * e); o.x = -(F.tx * gs + F.nx * gd); o.y = 1; o.z = -(F.tz * gs + F.nz * gd); return o; }; const O = {}, NN = new T.Vector3();
   for (let b0 = 0; b0 < baris.length - 1; b0 += blok) {
     const b1 = Math.min(baris.length - 1, b0 + blok), nb = b1 - b0 + 1, pos = new Float32Array(nb * nk * 3), nr = new Float32Array(nb * nk * 3), pt = new Float32Array(nb * nk * 3), idx = new Uint32Array((nb - 1) * (nk - 1) * 6); let k = 0;
     for (let r = 0; r < nb; r++) for (let c = 0; c < nk; c++) { const s = baris[b0 + r], dd = KOLOM[c]; titik(s, dd, O); const y = dasar(O.x, O.z) + detail(s, dd) - (Math.abs(dd) > 29 ? 1.2 : 0); pos[k] = O.x; pos[k + 1] = y; pos[k + 2] = O.z; nor(s, dd, NN); NN.normalize(); nr[k] = NN.x; nr[k + 1] = NN.y; nr[k + 2] = NN.z; pt[k] = s; pt[k + 1] = dd; pt[k + 2] = 1; k += 3; }
-    k = 0; for (let r = 0; r < nb - 1; r++) for (let c = 0; c < nk - 1; c++) { const q = r * nk + c; idx[k++] = q; idx[k++] = q + 1; idx[k++] = q + nk; idx[k++] = q + 1; idx[k++] = q + nk + 1; idx[k++] = q + nk; }
-    const e = new T.Mesh(jadi(pos, idx, { pita: pt, normal: nr }), mat); e.receiveShadow = true; e.castShadow = true; e.matrixAutoUpdate = false; grup.add(e);
+    const barisLod = {}, susun = t => barisLod[t] ??= (() => { const R = []; for (let r = 0; r < nb - 1; r += t) R.push(r); R.push(nb - 1); const a = new Uint32Array((R.length - 1) * (nk - 1) * 6); let k = 0; for (let i = 0; i < R.length - 1; i++) for (let c = 0; c < nk - 1; c++) { const p = R[i] * nk + c, q = R[i + 1] * nk + c; a[k++] = p; a[k++] = p + 1; a[k++] = q; a[k++] = p + 1; a[k++] = q + 1; a[k++] = q; } return new T.BufferAttribute(a, 1); })(); idx.set(susun(1).array);
+    const e = new T.Mesh(jadi(pos, idx, { pita: pt, normal: nr }), mat); e.receiveShadow = true; e.castShadow = true; e.matrixAutoUpdate = false; grup.add(e); const tg0 = (nk >> 1) * 3, p0 = tg0, p1 = (nb - 1) * nk * 3 + tg0; petakLod.push({ e, x: (pos[p0] + pos[p1]) / 2, z: (pos[p0 + 2] + pos[p1 + 2]) / 2, r: Math.hypot(pos[p0] - pos[p1], pos[p0 + 2] - pos[p1 + 2]) / 2 + 12, st: 1, t: 1, pilih: susun });
   }
+  const lod = (x, z) => { const k = mutu.tanah === 2 ? 1.6 : mutu.tanah ? 1 : .75; for (const q of petakLod) { const j = Math.max(0, Math.hypot(q.x - x, q.z - z) - q.r) / k, b = q.t > 1 ? 8 : 0; let t = j < 70 - b ? 1 : j < 170 - b ? 2 : j < 420 - b ? 4 : 8; t = Math.max(1, t / q.st); if (t !== q.t) { q.t = t; q.e.geometry.setIndex(q.pilih(t)); } } };
   // ---- medan jauh (Semeru, Arjuno, dataran)
   const Q = d.jauh, HJ = urai(Q), qn = Q.n, st = mutu.jauh, m = Math.floor((qn - 1) / st) + 1, pos = new Float32Array(m * m * 3), idj = []; let k = 0;
   const dalam = (x, z) => x > I.x0 + 50 && x < I.x0 + 1996 && z > I.z0 + 50 && z < I.z0 + 1996;
@@ -177,5 +190,5 @@ export function buatMedan(scene, d, tek, mutu, b64) {
   // topeng rumput di CPU
   const cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(tek.topeng.image, 0, 0, 512, 512); const px = cx.getImageData(0, 0, 512, 512).data;
   const topeng = (x, z, c) => { const i = Math.floor((x - I.x0) / 4), j = Math.floor((z - I.z0) / 4); return i < 0 || j < 0 || i > 511 || j > 511 ? 0 : px[(j * 512 + i) * 4 + c] / 255; };
-  return { N, M, kerangka, titik, tinggiSD, pijak, tinggi, dasar, dekat, setengah, topeng, grup, mat, beton: mb, y0, y1, lari };
+  return { lod, N, M, kerangka, titik, tinggiSD, pijak, tinggi, dasar, dekat, setengah, topeng, grup, mat, beton: mb, y0, y1, lari };
 }

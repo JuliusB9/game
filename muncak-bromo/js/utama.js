@@ -19,15 +19,15 @@ const RIVAL = 'Bayu', sentuh = matchMedia('(pointer:coarse)').matches;
 
 // ---------- mutu gambar
 const MUTU = {
-  tinggi: { nama: 'tinggi', msaa: 4, ao: true, bayang: 2048, tekstur: 1024, rumput: 30000, pohonJauh: 900, batu: 3600, jauh: 2, pandang: 1, dpr: 1.5, partikel: 420 },
-  sedang: { nama: 'sedang', msaa: 2, ao: false, bayang: 1536, tekstur: 512, rumput: 15000, pohonJauh: 500, batu: 2000, jauh: 3, pandang: .8, dpr: 1.35, partikel: 300 },
-  ringan: { nama: 'ringan', msaa: 0, ao: false, bayang: 1024, tekstur: 512, rumput: 7000, pohonJauh: 260, batu: 1100, jauh: 4, pandang: .62, dpr: 1, partikel: 200 },
+  tinggi: { nama: 'tinggi', tanah: 2, msaa: 4, ao: true, bayang: 2048, tekstur: 1024, rumput: 30000, pohonJauh: 900, batu: 3600, jauh: 2, pandang: 1, dpr: 1.5, partikel: 420 },
+  sedang: { nama: 'sedang', tanah: 1, msaa: 2, ao: false, bayang: 1536, tekstur: 512, rumput: 15000, pohonJauh: 500, batu: 2000, jauh: 3, pandang: .8, dpr: 1.35, partikel: 300 },
+  ringan: { nama: 'ringan', tanah: 0, msaa: 0, ao: false, bayang: 1024, tekstur: 512, rumput: 7000, pohonJauh: 260, batu: 1100, jauh: 4, pandang: .62, dpr: 1, partikel: 200 },
 };
 const pilih = simpan.baca().grafis || 'otomatis', mutu = { ...MUTU[pilih === 'otomatis' ? (sentuh ? 'sedang' : 'tinggi') : pilih] };
 
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas: $('layar'), antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('muat').textContent = 'Perangkat ini belum mendukung WebGL 2, jadi gamenya nggak bisa jalan.'; throw e; }
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setPixelRatio(1); renderer.info.autoReset = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = mutu.tanah === 2 ? T.PCFSoftShadowMap : T.PCFShadowMap; renderer.setPixelRatio(1); renderer.info.autoReset = false;
 const scene = new T.Scene(), kam = new T.PerspectiveCamera(58, 1, .12, 14000), efek = buatEfek(renderer);
 let skala = 1, lebar = 0, tinggiL = 0;
 function ukur() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, mutu.dpr) * skala; lebar = w; tinggiL = h; renderer.setSize(Math.max(2, Math.round(w * r)), Math.max(2, Math.round(h * r)), false); kam.aspect = w / h; efek.ukur(renderer.domElement.width, renderer.domElement.height, mutu); }
@@ -237,7 +237,8 @@ function hud(dt) {
 
 // sembunyikan makhluk & jip yang tak terlihat kamera (yang dekat tetap ada demi bayangannya)
 const bingkai = new T.Frustum(), mPV = new T.Matrix4(), bola = new T.Sphere();
-function pangkas() { bingkai.setFromProjectionMatrix(mPV.multiplyMatrices(kam.projectionMatrix, kam.matrixWorldInverse.copy(kam.matrixWorld).invert())); const cek = (o, r) => { bola.center.copy(o.position); bola.center.y += 1.1; const d = bola.center.distanceTo(kam.position); bola.radius = r + 1; if (r < 2 && d < (o.mepet ? 2 : 1.6)) { o.mepet = true; return false; } o.mepet = false; return d < 16 || d < 260 * mutu.pandang && bingkai.intersectsSphere(bola); }; for (const b of rint.semua) if (b.hidup) b.akar.visible = cek(b.akar, 2.5); for (const o of rint.penonton) o.akar.visible = o.akar.visible && cek(o.akar, 1); lawan.akar.visible = sendirian() && cek(lawan.akar, 1); for (const t of bareng.teman.values()) if (t.o) { t.o.akar.visible = !!t.kini && cek(t.o.akar, 1); t.papan.visible = t.o.akar.visible; } taruhNama(); }
+const hematOrang = o => { if (!o?.bayang) return; const j = o.akar.position.distanceToSquared(p.pos); o.bayang(j < 27 * 27); o.jarang = j < 24 * 24 ? 1 : j < 60 * 60 ? 2 : 4; };
+function pangkas() { hematOrang(lawan); for (const o of rint.penonton) hematOrang(o); for (const b of rint.semua) if (b.hidup) hematOrang(b.i); for (const t of bareng.teman.values()) hematOrang(t.o); bingkai.setFromProjectionMatrix(mPV.multiplyMatrices(kam.projectionMatrix, kam.matrixWorldInverse.copy(kam.matrixWorld).invert())); const cek = (o, r) => { bola.center.copy(o.position); bola.center.y += 1.1; const d = bola.center.distanceTo(kam.position); bola.radius = r + 1; if (r < 2 && d < (o.mepet ? 2 : 1.6)) { o.mepet = true; return false; } o.mepet = false; return d < 16 || d < 260 * mutu.pandang && bingkai.intersectsSphere(bola); }; for (const b of rint.semua) if (b.hidup) b.akar.visible = cek(b.akar, 2.5); for (const o of rint.penonton) o.akar.visible = o.akar.visible && cek(o.akar, 1); lawan.akar.visible = sendirian() && cek(lawan.akar, 1); for (const t of bareng.teman.values()) if (t.o) { t.o.akar.visible = !!t.kini && cek(t.o.akar, 1); t.papan.visible = t.o.akar.visible; } taruhNama(); }
 
 // ---------- putaran utama
 let lalu = 0, rata = 16, cek = 0; const fok = new T.Vector3();
@@ -245,7 +246,7 @@ function atur(dt) {
   if (hitung > 0) hitungMundur(dt); else if (keadaan === 'main') waktu += dt; if (keadaan === 'puncak') { akhirT += dt; if (akhirT > 2.6 && $('hasil').hidden) { $('hasil').hidden = false; tutup(true); $('hud').hidden = true; keadaan = 'hasil'; simpan.terbaik = undefined; } } else if (keadaan === 'hasil') akhirT += dt;
   const sebelum = keadaan; if (sebelum === 'hasil') keadaan = 'puncak';
   const ang = uji.ang = rint.perbarui(dt, p, keadaan === 'main' && hitung <= 0); gerakPemain(dt, ang); gerakRival(dt); gerakTeman(dt); hias.perbarui(dt, p.s, p.pos); if (keadaan === 'main' && p.s >= med.N - 3.2) selesai(); kamera(dt, ang); if (sebelum === 'hasil') keadaan = 'hasil';
-  cuaca(dt, ang); asap.perbarui(dt, kam); tumbuh.sembunyi(p.pos); pangkas(); suara.perbarui(dt, ang.tiup + ang.badai * .4 + (p.s > M.puncakTangga ? .18 : 0), ang.badai > .3 || p.s > M.kakiTangga && p.s < med.N - 10);
+  cuaca(dt, ang); asap.perbarui(dt, kam); tumbuh.sembunyi(p.pos); med.lod(kam.position.x, kam.position.z); pangkas(); suara.perbarui(dt, ang.tiup + ang.badai * .4 + (p.s > M.puncakTangga ? .18 : 0), ang.badai > .3 || p.s > M.kakiTangga && p.s < med.N - 10);
   G.uWaktu.value += dt; G.uMata.value.copy(kam.position); G.uInv.value.copy(kam.matrixWorld); G.uPemain.value.copy(p.pos); const e = efek.akhir; e.sakit.value *= Math.exp(-dt * 1.7); hitam = Math.max(0, hitam - dt * 1.1); e.gelap.value = hitam * hitam;
   kam.getWorldDirection(ar); fok.copy(p.pos).addScaledVector(ar.setY(0).normalize(), 13); sua.ikut(fok, mutu.nama === 'tinggi' ? 24 : 20); hud(dt);
 }
@@ -254,14 +255,17 @@ function putar(t) {
   if (!diam) { atur(jepit(mentah / 1000, .001, .05)); if (mentah < 250) aturKetajaman(mentah); } efek.render(scene, kam, G.uWaktu.value);
 }
 // Ketajaman menyesuaikan kekuatan perangkat, lalu menetap: tidak naik lagi ke tingkat yang tadi terbukti berat.
-let atap = 1, sejak = 0, awal = null, tetapkan = false;
+const ingat = simpan.baca().tajam, kunciTajam = mutu.nama + Math.round(devicePixelRatio * 10); // mulai dari ketajaman yang cocok waktu main terakhir
+let atap = 1, sejak = 0, awal = null, tetapkan = false; if (pilih === 'otomatis' && ingat?.k === kunciTajam) skala = jepit(ingat.s, .5, 1);
 function aturKetajaman(ms) {
   rata += (ms - rata) * .05; cek += ms; sejak += ms; if (cek < 1500 || tetapkan) return; cek = 0; let baru = skala;
-  if (rata > 24 && skala > .5) { awal ??= { skala, rata }; baru = Math.max(.5, skala * .86); if (baru < awal.skala * .75 && rata > awal.rata * .93) { baru = awal.skala; tetapkan = true; } atap = Math.min(atap, tetapkan ? baru : skala * .95); } // diturunkan pun tidak lebih lancar (misalnya mode hemat baterai): balikin tajamnya
-  else if (rata < 17.6) { awal = null; if (sejak > 9000 && skala < atap - .02) baru = Math.min(atap, skala * 1.08); } else if (rata < 24) awal = null;
-  if (skala <= .52 && rata > 30 && mutu.ao && !tetapkan) { mutu.ao = false; mutu.msaa = 2; efek.lupa(); gantiUkuran = true; }
-  if (Math.abs(baru - skala) > .01) { skala = baru; sejak = 0; gantiUkuran = true; }
+  if (rata > 24) {
+    if (skala > .5) { awal ??= { skala, rata }; atap = Math.min(atap, skala * .95); baru = Math.max(.5, skala * .84); }
+    else if (awal && rata > awal.rata * .9) { baru = Math.max(.75, awal.skala * .85); atap = baru; tetapkan = true; } // sudah paling ringan tapi sama saja (misalnya layar dibatasi 30 fps): pakai yang lebih tajam lalu diam
+    else if (mutu.ao) { mutu.ao = false; mutu.msaa = 2; efek.lupa(); gantiUkuran = true; }
+  } else { if (sejak > 9000) awal = null; if (rata < 17.6 && sejak > 9000 && skala < atap - .02) baru = Math.min(atap, skala * 1.08); }
+  if (Math.abs(baru - skala) > .01) { skala = baru; sejak = 0; gantiUkuran = true; simpan.tulis({ tajam: { k: kunciTajam, s: +skala.toFixed(3) } }); }
 }
-const uji = window.muncak = { beku: false, RETAK, bareng, get hitung() { return hitung; }, get med() { return med; }, get p() { return p; }, get rv() { return rv; }, get keadaan() { return keadaan; }, tombol, atur, kv, potong: () => efek.potong(), scene, kam, gambar() { renderer.info.reset(); efek.render(scene, kam, G.uWaktu.value); }, get rint() { return rint; }, get info() { return { poin, jatuhN, waktu, skala, rata, segitiga: renderer.info.render.triangles, gambar: renderer.info.render.calls, asap: asap.jumlah }; }, mulai, acara };
+const uji = window.muncak = { beku: false, renderer, mutu, RETAK, bareng, get hitung() { return hitung; }, get med() { return med; }, get p() { return p; }, get rv() { return rv; }, get keadaan() { return keadaan; }, tombol, atur, kv, potong: () => efek.potong(), scene, kam, gambar() { renderer.info.reset(); efek.render(scene, kam, G.uWaktu.value); }, get rint() { return rint; }, get info() { return { poin, jatuhN, waktu, skala, rata, segitiga: renderer.info.render.triangles, gambar: renderer.info.render.calls, asap: asap.jumlah }; }, mulai, acara };
 muat().catch(e => { console.error(e); $('muat').lastElementChild.textContent = 'Gagal memuat. Coba muat ulang halamannya.'; });
 Object.defineProperty(uji, 'siap', { get: () => !$('siap').hidden });

@@ -38,7 +38,7 @@ export async function lapisan(urls, n, srgb) {
   im.forEach((m, i) => { g.drawImage(m, 0, 0, n, n); d.set(g.getImageData(0, 0, n, n).data, i * n * n * 4); });
   const t = new T.DataArrayTexture(d, n, n, im.length);
   t.format = T.RGBAFormat; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
 export async function model(url) {

@@ -29,9 +29,12 @@ export class Orang {
   }
   // buang jalur jari untuk model yang jarinya disederhanakan
   saring(k) { const ada = k.tracks.filter(t => this.badan.getObjectByName(t.name.split('.')[0])); if (ada.length === k.tracks.length) return k; const kunci = '_' + ada.length; return k[kunci] ??= new T.AnimationClip(k.name + kunci, k.duration, ada); }
+  // yang jauh: tanpa bayangan (tetap terhitung berat walau tak kelihatan) dan geraknya dihitung tiap beberapa frame
+  bayang(ya) { if (this.adaBayang === ya) return; this.adaBayang = ya; this.badan.traverse(m => { if (m.isMesh) m.castShadow = ya; }); }
   putar(n, sb, sudut) { const o = this.t[n]; o.quaternion.multiply(q1.setFromAxisAngle(this.sumbu[n][sb], sudut)); }
   // v = laju (m/d), b = bobot keadaan 0..1
   gerak(dt, laju, B = {}) {
+    if (this.jarang > 1) { this.tabung = (this.tabung || 0) + dt; if (++this.hitung < this.jarang) return; dt = Math.min(.15, this.tabung); this.tabung = 0; } this.hitung = 0;
     const S = this.b; for (const k in S) S[k] += ((B[k] || 0) - S[k]) * Math.min(1, dt * (k === 'jatuh' ? 14 : k === 'udara' ? 16 : 9));
     this.v += (laju - this.v) * Math.min(1, dt * 9); const v = this.v, A = this.ac, w = { diam: 0, jalan: 0, lari: 0, sprint: 0 };
     if (v < 1.5) { const f = halus(.05, 1.1, v); w.diam = 1 - f; w.jalan = f; } else if (v < 3.07) { const f = halus(1.6, 2.9, v); w.jalan = 1 - f; w.lari = f; } else { const f = halus(3.2, 5.8, v); w.lari = 1 - f; w.sprint = f; }
