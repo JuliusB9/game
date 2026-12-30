@@ -1,0 +1,36 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "r": {
+      "$ruang": {
+        "o": {
+          ".read": "auth != null",
+          "$id": {
+            ".write": "auth != null && $id.beginsWith(auth.uid + '_') && $ruang.matches(/^(umum-[0-9][0-9]?|ruang-[a-z0-9]+)$/) && $ruang.length <= 20 && $id.length <= 60",
+            ".validate": "newData.hasChildren(['n', 'h', 'j'])",
+            "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
+            "h": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 36000" },
+            "j": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$lain": { ".validate": false }
+          }
+        },
+        "g": {
+          ".read": "auth != null",
+          "$id": {
+            ".write": "auth != null && $id.beginsWith(auth.uid + '_') && (!newData.exists() || newData.parent().parent().child('o').child($id).exists())",
+            ".validate": "newData.isString() && newData.val().length <= 70"
+          }
+        },
+        "m": {
+          ".read": "auth != null",
+          ".write": "auth != null && (newData.exists() ? newData.child('i').val().beginsWith(auth.uid + '_') && newData.parent().child('o').child(newData.child('i').val()).exists() : data.child('i').val().beginsWith(auth.uid + '_'))",
+          ".validate": "newData.hasChildren(['i', 't'])",
+          "i": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "t": { ".validate": "newData.val() === now" },
+          "$lain": { ".validate": false }
+        }
+      }
+    }
+  }
+}

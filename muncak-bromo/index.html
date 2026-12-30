@@ -60,7 +60,13 @@
       <p id="namaSalah" hidden>Isi nama dulu, biar yang lain tau itu lu.</p>
     </div>
     <button id="bMulai">Main online</button>
-    <div class="baris"><button id="bAjak" class="tipis">Ajak teman</button><button id="bSendiri" class="tipis">Main sendiri</button></div>
+    <div class="baris" id="pilihan"><button id="bAjak" class="tipis">Ajak teman</button><button id="bKode" class="tipis">Masuk pakai kode</button><button id="bSendiri" class="tipis">Main sendiri</button></div>
+    <div id="kodeMasuk" hidden>
+      <label for="kode">Kode atau link dari teman</label>
+      <input id="kode" maxlength="140" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Tulis kode">
+      <p id="kodeSalah" hidden>Kodenya kurang pas. Isinya 5 huruf atau angka.</p>
+      <div class="baris"><button id="bMasuk" class="utama">Masuk room</button><button id="bKodeBatal" class="tipis">Batal</button></div>
+    </div>
     <p id="barengLuar" hidden>Main bareng cuma ada di <a href="https://juliusb9.github.io/game/muncak-bromo/" target="_blank" rel="noopener">juliusb9.github.io/game/muncak-bromo</a></p>
     <p class="kunci"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> jalan <kbd>Shift</kbd> lari <kbd>Spasi</kbd> loncat <kbd>C</kbd> nunduk</p>
     <p class="sentuh">Tombol kiri buat jalan, tombol kanan buat lari, loncat, dan nunduk. Geser layar buat nengok.</p>
@@ -70,6 +76,7 @@
 <section id="ruang" hidden>
   <h2>Muncak bareng</h2>
   <p id="ruangStatus" aria-live="polite"></p>
+  <p id="ruangKode"></p>
   <p id="ruangTautan"></p>
   <button id="bSalin" class="tipis">Salin link</button>
   <ul id="ruangOrang"></ul>
@@ -90,7 +97,7 @@
   <button id="bLanjut">Lanjut muncak</button>
   <button id="bUlang" class="tipis">Ulang dari bawah</button>
   <button id="bGrafis" class="tipis">Grafis: otomatis</button>
-  <p class="kredit">Karakter dan kuda: Microsoft Rocketbox (MIT). Tekstur, langit, batu: Poly Haven (CC0). Mesin 3D: three.js (MIT). Online: Trystero (MIT).</p>
+  <p class="kredit">Karakter dan kuda: Microsoft Rocketbox (MIT). Tekstur, langit, batu: Poly Haven (CC0). Mesin 3D: three.js (MIT). Online: Firebase.</p>
 </section>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
