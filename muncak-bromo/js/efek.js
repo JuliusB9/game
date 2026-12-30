@@ -9,6 +9,7 @@ const lulus = (fs, uni, def = {}) => {
   const s = new T.Scene(), q = new T.Mesh(geo, m); q.frustumCulled = false; s.add(q); return { m, s, u: uni };
 };
 const v = x => ({ value: x });
+const SEHAT = `vec3 sehat( vec3 c ){ return vec3( isnan( c.r ) || isinf( c.r ) ? 0. : c.r, isnan( c.g ) || isinf( c.g ) ? 0. : c.g, isnan( c.b ) || isinf( c.b ) ? 0. : c.b ); }\n`;
 const DUNIA = `uniform sampler2D tK; uniform mat4 iVP; vec3 dunia( vec2 q, float z ){ vec4 p = iVP*vec4( vec3( q, z )*2. - 1., 1. ); return p.xyz/p.w; }`;
 
 export function buatEfek(r) {
@@ -27,17 +28,17 @@ export function buatEfek(r) {
         vec3 w = p + n*.02*d*.2 + ( tx*s.x + n*s.y + ty*s.z )*R*( .15 + .85*f ); vec4 c = VP*vec4( w, 1. ); vec2 k = c.xy/c.w*.5 + .5;
         float zs = texture2D( tK, k ).r; vec3 ps = dunia( k, zs ); float ds = distance( ps, mata ), dw = distance( w, mata );
         o += step( ds, dw - .01*d*.3 )*smoothstep( R*2.2, R*.4, dw - ds ); }
-      gl_FragColor = vec4( pow( 1. - o/10., 1.7 ), d*.001, 0., 1. ); }`, { tK: v(null), iVP: v(null), VP: v(null), mata: G.uMata, px: v(new T.Vector2()) });
+      float ha = pow( max( 1. - o/10., 0. ), 1.7 ); if( isnan( ha ) || isnan( d ) || isinf( d ) ){ ha = 1.; d = 1.; } gl_FragColor = vec4( ha, d*.001, 0., 1. ); }`, { tK: v(null), iVP: v(null), VP: v(null), mata: G.uMata, px: v(new T.Vector2()) });
   const pAOb = lulus(`uniform sampler2D t; uniform vec2 px; void main(){ vec2 c = texture2D( t, u ).rg; float s = 0., w = 0.;
       for( int x = -2; x <= 1; x++ ) for( int y = -2; y <= 1; y++ ){ vec2 q = texture2D( t, u + ( vec2( x, y ) + .5 )*px ).rg; float k = exp( -abs( q.g - c.g )/( c.g*.04 + .00002 ) ) + .0001; s += q.r*k; w += k; }
       gl_FragColor = vec4( s/w, c.g, 0., 1. ); }`, { t: v(null), px: v(new T.Vector2()) });
-  const pTurun = lulus(`uniform sampler2D t; uniform vec2 px; uniform float awal; vec3 s( vec2 o ){ vec3 c = texture2D( t, u + o*px ).rgb; if( awal > .5 ){ c = min( c, vec3( 24. ) ); float l = max( c.r, max( c.g, c.b ) ); c *= smoothstep( .75, 2.2, l ); c /= 1. + l*.05; } return c; }
+  const pTurun = lulus(SEHAT + `uniform sampler2D t; uniform vec2 px; uniform float awal; vec3 s( vec2 o ){ vec3 c = texture2D( t, u + o*px ).rgb; if( awal > .5 ){ c = clamp( sehat( c ), 0., 24. ); float l = max( c.r, max( c.g, c.b ) ); c *= smoothstep( .75, 2.2, l ); c /= 1. + l*.05; } return c; }
       void main(){ vec3 c = s( vec2( 0. ) )*4. + s( vec2( -1., -1. ) ) + s( vec2( 1., -1. ) ) + s( vec2( -1., 1. ) ) + s( vec2( 1., 1. ) ); gl_FragColor = vec4( c/8., 1. ); }`, { t: v(null), px: v(new T.Vector2()), awal: v(0) });
   const pNaik = lulus(`uniform sampler2D t, b; uniform vec2 px; void main(){ vec3 c = vec3( 0. ); for( int i = 0; i < 8; i++ ){ float a = float( i )*.7854; c += texture2D( t, u + vec2( cos( a ), sin( a ) )*px*1.6 ).rgb; } gl_FragColor = vec4( texture2D( b, u ).rgb + c/8.*.92, 1. ); }`, { t: v(null), b: v(null), px: v(new T.Vector2()) });
-  const pSinar = lulus(`uniform sampler2D tK, tC; uniform vec2 pusat; uniform float kuat; float h( vec2 p ){ return fract( 52.9829189*fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }
+  const pSinar = lulus(SEHAT + `uniform sampler2D tK, tC; uniform vec2 pusat; uniform float kuat; float h( vec2 p ){ return fract( 52.9829189*fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }
       void main(){ if( kuat < .001 ){ gl_FragColor = vec4( 0. ); return; } vec2 d = ( pusat - u )/22.; vec2 q = u + d*h( gl_FragCoord.xy ); float w = 1.; vec3 s = vec3( 0. );
-      for( int i = 0; i < 22; i++ ){ float z = step( .99999, texture2D( tK, q ).r ); s += z*min( texture2D( tC, q ).rgb, vec3( 6. ) )*w*smoothstep( .75, .0, distance( q, pusat ) ); w *= .955; q += d; } gl_FragColor = vec4( s/22.*kuat, 1. ); }`, { tK: v(null), tC: v(null), pusat: v(new T.Vector2()), kuat: v(0) });
-  const pAkhir = lulus(DUNIA + `uniform sampler2D tC, tA, tB, tS; uniform mat4 VPl; uniform vec3 mata, pemain; uniform vec2 px; uniform float waktu, gerak, laju, sakit, gelap, adaAO, buka;
+      for( int i = 0; i < 22; i++ ){ float z = step( .99999, texture2D( tK, q ).r ); s += z*clamp( sehat( texture2D( tC, q ).rgb ), 0., 6. )*w*smoothstep( .75, .0, distance( q, pusat ) ); w *= .955; q += d; } gl_FragColor = vec4( s/22.*kuat, 1. ); }`, { tK: v(null), tC: v(null), pusat: v(new T.Vector2()), kuat: v(0) });
+  const pAkhir = lulus(SEHAT + DUNIA + `uniform sampler2D tC, tA, tB, tS; uniform mat4 VPl; uniform vec3 mata, pemain; uniform vec2 px; uniform float waktu, gerak, laju, sakit, gelap, adaAO, buka;
       float h( vec2 p ){ p = fract( p*vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x*p.y ); }
       vec3 film( vec3 x ){ // kurva film lembut (Hable-ACES campuran) + tahan jenuh
         const mat3 A = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 ), B = mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 );
@@ -46,7 +47,7 @@ export function buatEfek(r) {
         vec2 rd = ( u - .5 )*laju*dot( u - .5, u - .5 ); vel += rd;
         vec3 q = w - pemain; float orang = 1. - smoothstep( .75, 1.25, length( q.xz ) + max( abs( q.y - .95 ) - 1., 0. ) ); orang *= smoothstep( .01, .10, q.y ); vel *= 1. - orang;
         vec3 c = vec3( 0. ); float j = h( u*917. + waktu ), n = 0.;
-        for( int i = 0; i < 7; i++ ){ vec2 k = u + vel*( ( float( i ) + j )/7. - .5 ); vec3 s = texture2D( tC, k ).rgb; c += min( s, vec3( 40. ) ); n += 1.; } c /= n;
+        for( int i = 0; i < 7; i++ ){ vec2 k = u + vel*( ( float( i ) + j )/7. - .5 ); vec3 s = texture2D( tC, k ).rgb; c += clamp( sehat( s ), 0., 40. ); n += 1.; } c /= n;
         if( adaAO > .5 ){ float d = distance( w, mata ), a = texture2D( tA, u ).r; c *= mix( vec3( 1. ), vec3( a ) + ( 1. - a )*vec3( .10, .07, .05 ), ( 1. - smoothstep( 25., 90., d ) )*step( z, .99999 ) ); }
         c += texture2D( tB, u ).rgb*.052 + texture2D( tS, u ).rgb;
         vec2 e = ( u - .5 )*vec2( 1., .82 ); float vg = 1. - smoothstep( .28, .95, length( e )*1.25 )*.62; c *= vg;
@@ -89,6 +90,6 @@ export function buatEfek(r) {
       const U = pAkhir.u; U.tC.value = C; U.tK.value = K; U.iVP.value = iVP; U.VPl.value.copy(lalu); U.tA.value = ao2.texture; U.tB.value = at.texture; U.tS.value = sinar.texture; U.adaAO.value = mutu.ao ? 1 : 0; U.waktu.value = waktu % 10; U.px.value.set(1 / W, 1 / H);
       gambar(pAkhir, null); lalu.copy(VP);
     },
-    potong() { pertama = true; },
+    potong() { pertama = true; }, lupa() { mutu = null; },
   };
 }
