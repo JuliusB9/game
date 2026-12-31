@@ -1,6 +1,7 @@
 // Langit, matahari, dan putaran waktu: pagi, siang, sore, malam, balik ke pagi lagi
 import * as T from 'three';
-import { clamp, lerp, smooth, rnd, G, GRAD } from './bahan.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { clamp, lerp, smooth, rnd, G, GRAD, SURYA, SILAU, ARAH } from './bahan.js';
 
 export const SEHARI = 180;                       // detik asli buat satu hari penuh di game
 //        jam  langit atas  tengah     bawah/kabut  matahari   kuat hemi atas   hemi bawah  kuat env  malam cahaya
@@ -11,8 +12,8 @@ const JAM = [
   [7.2,  '#3f86d2', '#a9cfee', '#ffe3bd', '#ffdcae', 3.0, '#bcd6f4', '#94846c', 1.35, .72, 0,   1],
   [11.5, '#2f7fd6', '#8cc4f2', '#dcecf4', '#fff4e0', 3.7, '#c3def8', '#a09682', 1.45, .85, 0,   .95],
   [15.2, '#3b80c8', '#a7c9e4', '#f4e2c4', '#ffe6bd', 3.4, '#c0d4ea', '#a08c70', 1.35, .78, 0,   .97],
-  [17.2, '#3f5f9e', '#f09a62', '#ffbd74', '#ff9d4e', 3.0, '#c79a9c', '#8a6350', 1.2, .6,  .15, 1],
-  [18.1, '#2b3266', '#d0586a', '#ff8d5c', '#ff6e3c', 1.5, '#9a7aa8', '#6a4848', 1.1, .42, .6,  1.05],
+  [17.2, '#3f5f9e', '#e0a988', '#eec7a0', '#ffc58c', 3.3, '#a9b6d6', '#7d6a60', 1.15, .62,  .15, 1],
+  [18.1, '#2b3266', '#c06a78', '#ee9a76', '#ff9058', 1.9, '#8c86b6', '#5e4c50', 1.1, .42, .6,  1.05],
   [18.9, '#141c42', '#453a72', '#7a4c70', '#9db8ff', .3,  '#6668a8', '#4a3a44', 1.0, .3,  1,   1.1],
   [20.5, '#050b1e', '#0c1735', '#1b2647', '#9db8ff', .75, '#4c64a8', '#3a2f38', .85, .22, 1,   1.12],
   [24,   '#050b1e', '#0c1735', '#1b2647', '#9db8ff', .75, '#4c64a8', '#3a2f38', .85, .22, 1,   1.12],
@@ -25,29 +26,29 @@ const WARNA = [
   [8.5, 0.0032, 0.0042, 0.0045, 1.03, 1.01, .97, 1.13, .22, .3],
   [12, 0.0006, 0.0022, 0.0042, 1.01, 1.02, 1.0, 1.16, .28, .12],
   [15.5, 0.0029, 0.0026, 0.0032, 1.05, 1.01, .93, 1.15, .27, .12],
-  [17.4, 0.0067, 0.0019, 0.0077, 1.1, .97, .86, 1.2, .3, .22],
+  [17.4, 0.0067, 0.0019, 0.0077, 1.06, .99, .92, 1.2, .3, .22],
   [18.6, 0.0064, 0.0019, 0.012, 1.04, .94, 1.0, 1.2, .3, .55],
   [20, 0.0019, 0.0038, 0.0099, .93, .99, 1.1, 1.14, .32, .85],
   [24, 0.0019, 0.0038, 0.0099, .93, .99, 1.1, 1.12, .32, .85],
 ];
 export const sebutan = h => h < 4 ? 'Malam' : h < 6 ? 'Subuh' : h < 10.5 ? 'Pagi' : h < 15 ? 'Siang' : h < 18.4 ? 'Sore' : 'Malam';
 
-export function buatLangit(scene, renderer, { M, canvas, tex }, tajam) {
-  const col = () => ({ value: new T.Color() }), U = { atas: col(), tengah: col(), bawah: col(), surya: col(), arah: { value: new T.Vector3(0, 1, 0) }, malam: { value: 0 }, waktu: { value: 0 }, bulan: { value: 0 }, grad: { value: GRAD } };
+// Langit foto per jam dan seterang apa. Dua yang berdekatan dicampur
+const FOTO = [[0, 'malam'], [4.7, 'malam'], [5.9, 'sore'], [7.6, 'pagi'], [9.6, 'pagi'], [11, 'siang'], [15, 'siang'], [16.7, 'sore'], [18.4, 'sore'], [19.3, 'malam'], [24, 'malam']], KUAT = { pagi: 1.5, siang: 1.35, sore: 1.25, malam: .085 };
+const GLSL = `float azimut(vec3 v){ return atan(v.x, v.z); }
+  vec3 potret(sampler2D t, vec3 v, float az){ float el = asin(clamp(v.y, 0., 1.)) * 57.29578; return texture2D(t, vec2(.5 - (azimut(v) - az) / 6.2831853, clamp((el - 1.23) / 88.77, .003, .997))).rgb; }`;
+export function buatLangit(scene, renderer, { M, canvas, tex, foto }, tajam) {
+  const col = () => ({ value: new T.Color() }), U = { atas: col(), tengah: col(), bawah: col(), surya: col(), arah: { value: new T.Vector3(0, 1, 0) }, malam: { value: 0 }, waktu: { value: 0 }, bulan: { value: 0 }, grad: { value: GRAD }, f0: { value: foto.langit_malam }, f1: { value: foto.langit_malam }, k0: { value: 1 }, k1: { value: 1 }, campur: { value: 0 }, az: { value: 0 } };
   const sky = new T.Mesh(new T.SphereGeometry(420, 32, 20), new T.ShaderMaterial({
     uniforms: U, side: T.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform vec3 atas, tengah, bawah, surya, arah; uniform float malam, waktu, bulan; varying vec3 d;
+    fragmentShader: `uniform vec3 atas, tengah, bawah, surya, arah; uniform float malam, waktu, bulan, k0, k1, campur, az; uniform sampler2D f0, f1; varying vec3 d; ${GLSL}
       float h(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-      float fbm(vec2 p){ return n(p) * .5 + n(p * 2.1 + 7.) * .27 + n(p * 4.3 + 3.) * .15 + n(p * 9.) * .08; }
       void main(){ vec3 v = normalize(d); float y = v.y;
-        vec3 c = mix(bawah, tengah, smoothstep(-.02, .2, y)); c = mix(c, atas, smoothstep(.12, .75, y));
-        float s = max(dot(v, arah), 0.); c += surya * (pow(s, 9.) * .16 + pow(s, 90.) * .3) * (1. - bulan * .75);
-        c += mix(surya * 3., vec3(1.5, 1.55, 1.7), bulan) * smoothstep(mix(.9988, .9992, bulan), mix(.9993, .9994, bulan), s);
-        if (y > .02) { vec2 q = v.xz / (y + .16) * 1.25 + waktu * .012; float k = fbm(q), a = smoothstep(.5, .78, k) * smoothstep(.02, .2, y);
-          vec3 w = mix(mix(tengah, surya, .55) + .22, vec3(.13, .15, .24), malam * .93); w *= .82 + .4 * smoothstep(.45, .85, fbm(q + arah.xz * .16)); c = mix(c, w, a * mix(.82, .5, malam));
-          if (malam > .2) { vec2 g = v.xz / (y + .3) * 90.; float t = h(floor(g)); vec2 f = fract(g) - .5; c += step(.985, t) * smoothstep(.22, .0, length(f)) * (.5 + .5 * sin(waktu * 2. + t * 900.)) * malam * (1. - a) * .9; } }
+        vec3 c = mix(potret(f0, v, az) * k0, potret(f1, v, az) * k1, campur); c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1.22) * mix(vec3(1.), vec3(.55, .8, 1.5), malam) + atas * .16;
+        c = mix(bawah, c, smoothstep(.0, .2, y)); float s = max(dot(v, arah), 0.); c += surya * (pow(s, 7.) * .14 + pow(s, 60.) * .4 + pow(s, 900.) * 3.) * (1. - bulan * .85);
+        c += vec3(1.5, 1.55, 1.7) * bulan * smoothstep(.9992, .9994, s);
+        if (malam > .2 && y > .02) { vec2 g = v.xz / (y + .3) * 90.; float t = h(floor(g)); vec2 f = fract(g) - .5; c += step(.985, t) * smoothstep(.22, .0, length(f)) * (.5 + .5 * sin(waktu * 2. + t * 900.)) * malam * .9; }
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -79,25 +80,37 @@ export function buatLangit(scene, renderer, { M, canvas, tex }, tajam) {
   const sc = surya.shadow.camera; Object.assign(sc, { left: -11, right: 11, top: 17, bottom: -17, near: 1, far: 90 }); surya.shadow.normalBias = .035; surya.shadow.bias = -.0004; surya.shadow.intensity = .92; lampu.position.set(0, 4.6, 1.5);
   scene.add(surya, surya.target, hemi, lampu); scene.fog = new T.FogExp2(0xffffff, .0082);
 
-  // Pantulan: langit siang sederhana, kuatnya diatur sesuai jam
-  { const s = new T.Scene(), g = new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 d; void main(){ vec3 v = normalize(d); vec3 c = v.y > 0. ? mix(vec3(1.05, 1., .94), vec3(.36, .58, .95), pow(v.y, .55)) : mix(vec3(.55, .5, .44), vec3(.2, .19, .18), min(1., -v.y * 3.)); float a = atan(v.x, v.z) * 5.1, k = fract(sin(floor(a) * 91.7) * 437.5), tinggi = .1 + k * .42 * smoothstep(.15, .7, abs(v.x)); if (v.y > -.02 && v.y < tinggi) c = mix(vec3(.2, .21, .24), vec3(.62, .57, .5), fract(k * 7.3)) * (.75 + .5 * step(.35, fract(v.y * 26.)) * step(.3, fract(a * 4.))); c += vec3(5., 4.4, 3.6) * pow(max(dot(v, normalize(vec3(.5, .6, .6))), 0.), 40.); gl_FragColor = vec4(c, 1.); }' })); s.add(g); const p = new T.PMREMGenerator(renderer); scene.environment = p.fromScene(s, .02).texture; p.dispose() }
-
-  const A = new T.Color(), pos = new T.Vector3();
+  // Pantulan di cat, kaca, dan air: langit foto plus deretan gedung. Tiap waktu dipanggang sekali di awal, lalu dicampur
+  const env = {}, KU = { value: null }, KK = { value: 1 }; let campuran;
+  { const sc = new T.Scene(), m = new T.ShaderMaterial({ uniforms: { t: KU, k: KK, malam: { value: 0 } }, side: T.BackSide, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform sampler2D t; uniform float k, malam; varying vec3 d; ${GLSL}
+      void main(){ vec3 v = normalize(d), b = potret(t, vec3(v.x, abs(v.y), v.z), 1.1) * k; b = pow(b, vec3(1.35)) * 1.5; vec3 c = v.y > 0. ? b : mix(b * .5, vec3(.17, .16, .15) * (1. - malam * .85), min(1., -v.y * 4.));
+        float a = atan(v.x, v.z) * 5.1, q = fract(sin(floor(a) * 91.7) * 437.5), tinggi = .08 + q * .4 * smoothstep(.15, .7, abs(v.x)); if (v.y > -.02 && v.y < tinggi) { float jd = step(.35, fract(v.y * 26.)) * step(.3, fract(a * 4.)); c = mix(vec3(.2, .21, .24), vec3(.62, .57, .5), fract(q * 7.3)) * (.6 + .5 * jd) * (1. - malam * .93) + vec3(1.6, 1.1, .6) * malam * jd * step(.55, fract(sin(dot(floor(vec2(a * 4., v.y * 26.)), vec2(12.9, 78.2))) * 43758.5)); }
+        gl_FragColor = vec4(c, 1.); }` });
+    sc.add(new T.Mesh(new T.SphereGeometry(50, 32, 20), m)); const p = new T.PMREMGenerator(renderer); for (const n of ['pagi', 'siang', 'sore', 'malam']) { KU.value = foto['langit_' + n]; KK.value = KUAT[n]; m.uniforms.malam.value = n === 'malam' ? 1 : 0; env[n] = p.fromScene(sc, .01) }
+    const e = env.siang; campuran = new T.WebGLRenderTarget(e.width, e.height, { type: T.HalfFloatType, depthBuffer: false }); Object.assign(campuran.texture, { mapping: T.CubeUVReflectionMapping, generateMipmaps: false }); scene.environment = campuran.texture }
+  const aduk = new FullScreenQuad(new T.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, u: { value: 0 } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D a, b; uniform float u; varying vec2 q; void main(){ gl_FragColor = mix(texture2D(a, q), texture2D(b, q), u); }' })); let kini = '';
+  const pos = new T.Vector3(), vw = new T.Vector3();
   let malam = 0;
-  function atur(jam, waktu, kamera, tinggi) {
+  function atur(jam, waktu, cam, tinggi) {
+    const kamera = cam.position;
     let i = 0; while (jam >= JAM[i + 1][0]) i++; const a = JAM[i], b = JAM[i + 1], u = smooth(0, 1, (jam - a[0]) / (b[0] - a[0])), mix = (c, n) => c.copy(a[n]).lerp(b[n], u), num = n => lerp(a[n], b[n], u);
     mix(U.atas.value, 1); mix(U.tengah.value, 2); mix(U.bawah.value, 3); mix(U.surya.value, 4); malam = num(10); U.malam.value = malam; U.waktu.value = waktu;
     const siang = jam > 5.2 && jam < 18.55; U.bulan.value = siang ? 0 : 1; let el, az;
-    if (siang) { const k = clamp((jam - 5.6) / 12.8, 0, 1); el = (2 + Math.sin(k * Math.PI) * 60) * Math.PI / 180; az = lerp(48, 212, k) * Math.PI / 180 } else { el = .72; az = 3.75 }
+    if (siang) { const k = clamp((jam - 5.6) / 12.8, 0, 1); el = (2 + Math.sin(k * Math.PI) * 44) * Math.PI / 180; az = lerp(38, 190, k) * Math.PI / 180 } else { el = .72; az = 3.75 }
     U.arah.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     const el2 = siang ? Math.max(el, .3) : .95, az2 = siang ? az : .8; pos.set(Math.sin(az2) * Math.cos(el2), Math.sin(el2), Math.cos(az2) * Math.cos(el2));
     const redup = Math.min(smooth(0, .35, Math.abs(jam - 5.2)), smooth(0, .3, Math.abs(jam - 18.55)));
-    surya.color.copy(U.surya.value); surya.intensity = num(5) * redup; surya.target.position.set(0, 0, -9); surya.position.copy(pos).multiplyScalar(42).add(surya.target.position);
-    mix(hemi.color, 6); mix(hemi.groundColor, 7); hemi.intensity = num(8) * 1.25; scene.environmentIntensity = num(9); renderer.toneMappingExposure = num(11) * .86; scene.fog.color.copy(U.bawah.value); lampu.intensity = malam * 20;
-    for (const m of Object.values(M.dinding)) m.emissiveIntensity = malam * .95; M.papan.emissiveIntensity = malam * .62; M.cahaya.opacity = smooth(.3, 1, malam) * .5; M.cahaya.visible = malam > .3; M.nyala.color.setScalar(lerp(.8, 1.5, malam));
+    surya.color.copy(U.surya.value); surya.intensity = num(5) * redup * (siang ? 1.3 : 1.15); surya.target.position.set(0, 0, -9); surya.position.copy(pos).multiplyScalar(42).add(surya.target.position);
+    mix(hemi.color, 6); mix(hemi.groundColor, 7); hemi.intensity = num(8) * .95; scene.environmentIntensity = num(9); renderer.toneMappingExposure = num(11) * .86; scene.fog.color.copy(U.bawah.value); lampu.intensity = malam * 30;
+    for (const m of Object.values(M.dinding)) m.emissiveIntensity = malam * 1.25; M.papan.emissiveIntensity = malam * .95; M.cahaya.opacity = smooth(.3, 1, malam) * .8; M.cahaya.visible = malam > .3; M.nyala.color.setScalar(lerp(.8, 2.1, malam));
     sky.position.copy(kamera); kaki.position.x = kamera.x * .6; kaki.position.z = kamera.z; lampu.position.y = 4.8 + tinggi;
+    { let j = 0; while (jam >= FOTO[j + 1][0]) j++; const [h0, a] = FOTO[j], [h1, b] = FOTO[j + 1], u = a === b ? 0 : smooth(0, 1, (jam - h0) / (h1 - h0)); U.f0.value = foto['langit_' + a]; U.f1.value = foto['langit_' + b]; U.k0.value = KUAT[a]; U.k1.value = KUAT[b]; U.campur.value = u; U.az.value = az;
+      const kunci = a + b + Math.round(u * 24); if (kunci !== kini) { kini = kunci; const q = aduk.material.uniforms; q.a.value = env[a].texture; q.b.value = env[b].texture; q.u.value = u; const l = renderer.getRenderTarget(); renderer.setRenderTarget(campuran); aduk.render(renderer); renderer.setRenderTarget(l) } }
     { let j = 0; while (jam >= WARNA[j + 1][0]) j++; const a = WARNA[j], b = WARNA[j + 1], u = smooth(0, 1, (jam - a[0]) / (b[0] - a[0])); for (let k = 0; k < 8; k++) GRAD[k] = lerp(a[k + 1], b[k + 1], u); G.basah.value = lerp(a[9], b[9], u) }
+    vw.copy(U.arah.value).transformDirection(cam.matrixWorldInverse); ARAH[0] = vw.x; ARAH[1] = vw.y; ARAH[2] = vw.z;
+    { const kuat = surya.intensity * smooth(.25, -.75, vw.z) * .5; G.tembus.value.copy(U.surya.value).multiplyScalar(kuat) }
     G.udara.value.copy(U.tengah.value).lerp(U.bawah.value, .5);
+    SURYA.arah.copy(U.arah.value); SURYA.warna.copy(U.surya.value); SURYA.sinar = siang ? .16 + .3 * smooth(.85, .15, el) : 0; const sk = siang ? .26 * smooth(1.05, .2, el) : .03; SILAU[0] = U.surya.value.r * sk; SILAU[1] = U.surya.value.g * sk; SILAU[2] = U.surya.value.b * sk;
     return malam;
   }
   return { atur, surya, get malam() { return malam } };

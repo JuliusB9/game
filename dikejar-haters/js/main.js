@@ -2,12 +2,9 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buatBahan, kolong, panggangAO, G, GRAD, rnd, pick, clamp, lerp, smooth } from './bahan.js';
+import { buatBahan, muatFoto, kolong, panggangAO, G, rnd, pick, clamp, lerp, smooth } from './bahan.js';
 import { buatKota, JALUR, POTONG } from './kota.js';
+import { buatLensa } from './lensa.js';
 import { buatLangit, SEHARI, sebutan } from './langit.js';
 import { buatSuara } from './suara.js';
 
@@ -35,10 +32,10 @@ export async function mulai(support) {
   let level = gfx === 'otomatis' ? (hp ? 'sedang' : 'tinggi') : gfx; const FINE = level === 'tinggi' ? 1 : .5;
 
   await Promise.race([Promise.all([document.fonts.load('40px Chango', 'PECEL'), document.fonts.load('800 40px Rubik', 'WARTEG')]), new Promise(r => setTimeout(r, 3500))]).catch(() => {});
-  const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: level !== 'tinggi', powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: level === 'hemat', powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .1, 900);
-  const bahan = buatBahan(FINE, Math.min(8, renderer.capabilities.getMaxAnisotropy())), { M, Susun } = bahan;
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), bahan = buatBahan(FINE, aniso, await muatFoto(FINE, aniso)), { M, Susun } = bahan;
   const kota = buatKota(bahan), langit = buatLangit(scene, renderer, bahan, FINE), S = buatSuara(store);
 
   // ---------------------------------------------------------------- Karakter
@@ -204,7 +201,7 @@ export async function mulai(support) {
   }
   const jam = () => (6 + g.hari / SEHARI * 24) % 24;
   function draw(dt) {
-    aturPetak(); langit.atur(jam(), g.t, cam.position, g.y || 0);
+    aturPetak(); langit.atur(jam(), g.t, cam, g.y || 0);
     // hero
     hero.g.position.set(g.x || 0, (g.y || 0) + (g.ojol ? .14 : 0), 0); hero.g.rotation.set(0, -(g.miring || 0) * 1.2, -(g.miring || 0) * (g.ojol ? 1.2 : .5)); hero.mix.update(dt); hero.g.visible = !(g.mode === 'lari' && g.kebal > 0 && !calm && Math.floor(g.t * 14) % 2 && g.payung <= 0);
     motor.visible = helm.visible = g.ojol > 0 && g.mode === 'lari'; hero.g.updateMatrixWorld(true);
@@ -217,13 +214,13 @@ export async function mulai(support) {
       o.mix.update(dt) });
     tapak.forEach((j, i) => { const o = i ? haters[i - 1].g : hero.g, y = i ? 0 : tanahDi(g.x || 0, g.y || 0), t = o.position.y - y; j.visible = o.visible && t < 3.5; j.position.set(o.position.x, y + .004, o.position.z); j.scale.setScalar(1 + t * .25); j.scale.y = 1; if (!i && g.guling > .15 && !g.ojol) j.scale.z = 2.1 });
     // hati
-    let n = 0; for (const h of g.hati) { if (n >= MAXH) break; if (g.mode === 'tangkap' && g.usai > .35 && h.s - g.m < 13) continue;  D.position.set(h.x, h.y + Math.sin(g.t * 3 + h.s) * .05, g.m - h.s); D.rotation.set(0, g.t * 2.6 + h.s * .35, 0); D.scale.setScalar(1); D.updateMatrix(); hatiMesh.setMatrixAt(n++, D.matrix) } hatiMesh.count = n; hatiMesh.instanceMatrix.needsUpdate = true; hatiMat.emissiveIntensity = .4 + langit.malam * .6;
+    let n = 0; for (const h of g.hati) { if (n >= MAXH) break; if (g.mode === 'tangkap' && g.usai > .35 && h.s - g.m < 13) continue;  D.position.set(h.x, h.y + Math.sin(g.t * 3 + h.s) * .05, g.m - h.s); D.rotation.set(0, g.t * 2.6 + h.s * .35, 0); D.scale.setScalar(Math.max(.001, smooth(-2.4, -.8, h.s - g.m))); D.updateMatrix(); hatiMesh.setMatrixAt(n++, D.matrix) } hatiMesh.count = n; hatiMesh.instanceMatrix.needsUpdate = true; hatiMat.emissiveIntensity = .4 + langit.malam * .6;
     if (g.item && !(g.mode === 'tangkap' && g.item.s - g.m < 13)) { const o = itemMesh[g.item.n]; for (const k in itemMesh) itemMesh[k].visible = itemMesh[k] === o; o.position.set(g.item.x, 1.15 + Math.sin(g.t * 3) * .1, g.m - g.item.s); o.rotation.y = g.t * 2; cincin.visible = true; cincin.position.copy(o.position); cincin.rotation.y = -g.t; cincin.material.color.set(ITEM[g.item.n].c) } else if (cincin.visible) { cincin.visible = false; for (const k in itemMesh) itemMesh[k].visible = false }
     const q = g.tembak; sandal.visible = target.visible = !!q && g.mode === 'lari'; if (sandal.visible) { sandal.position.set(lerp(q.dari, q.x, q.t), lerp(2.4, .3 + g.y, q.t) + Math.sin(q.t * Math.PI) * 1.9, lerp(6.5, 0, q.t)); sandal.rotation.set(g.t * 13, g.t * 5, 0); target.position.set(q.x, g.y + .05, 0); target.scale.setScalar(1.5 - q.t * .5) }
     for (let i = 0; i < PN; i++) { const p = part[i]; if (p.l > 0) { p.l -= dt; p.vy -= 12 * dt; p.x += p.vx * dt; p.y = Math.max(.02, p.y + p.vy * dt); p.z += (p.vz + g.v * .6) * dt; D.position.set(p.x, p.y, p.z); D.rotation.set(p.l * 9, p.l * 7, 0); D.scale.setScalar(p.s * clamp(p.l / p.m * 1.6, 0, 1)); D.updateMatrix(); pm.setMatrixAt(i, D.matrix) } else pm.setMatrixAt(i, Z0) } pm.instanceMatrix.needsUpdate = true;
     kamera(dt); S.dekat(g.mode === 'tangkap' ? clamp(g.usai, 0, 1) * .5 * (g.usai > 7 ? .3 : 1) : g.mode === 'lari' ? smooth(8, 1.4, g.jarak) * .55 : 0); if (!$('hud').hidden) hud(dt); gambarKata(g.mode === 'jeda' ? 0 : dt);
     G.waktu.value = calm ? g.t * .3 : g.t; G.meter.value = g.m; renderer.getDrawingBufferSize(G.layar.value); cermin();
-    if (level === 'tinggi') { bloom.strength = lerp(.1, .42, langit.malam); composer.render(dt) } else renderer.render(scene, cam); renderer.shadowMap.autoUpdate = bayangLama;
+    if (level === 'hemat') renderer.render(scene, cam); else { const jalan = g.mode === 'menu' || g.mode === 'lari' ? g.v : g.mode === 'tangkap' && g.usai < .4 ? g.v : 0; lensa.gambar(level === 'tinggi', g.t, jalan * .021, g.x || 0, g.y || 0) } renderer.shadowMap.autoUpdate = bayangLama;
   }
 
   // ---------------------------------------------------------------- Pantulan planar: kota digambar sekali lagi dari kamera yang dicerminin di bawah aspal. Cuma grafik tinggi
@@ -237,12 +234,16 @@ export async function mulai(support) {
   }
   let bayangLama = true;
   // ---------------------------------------------------------------- Kualitas gambar
-  const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new T.Vector2(256, 256), .2, .5, .95); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); const keluar = new OutputPass(); keluar.uniforms.grad = { value: GRAD }; composer.addPass(keluar);
+  const lensa = buatLensa(renderer, scene, cam, langit, calm);
   function ukur() {
-    W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, level === 'tinggi' ? 2 : level === 'sedang' ? 1.6 : 1) * geser; renderer.setPixelRatio(d); renderer.setSize(W, H, false); if (level === 'tinggi') { composer.setPixelRatio(d); composer.setSize(W, H) } cam.aspect = W / H; cam.updateProjectionMatrix();
+    W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, level === 'tinggi' ? 2 : level === 'sedang' ? 1.6 : 1) * geser; renderer.setPixelRatio(d); renderer.setSize(W, H, false); if (level !== 'hemat') lensa.ukur(renderer.domElement.width, renderer.domElement.height, level === 'tinggi'); cam.aspect = W / H; cam.updateProjectionMatrix();
     const s = langit.surya.shadow, z = level === 'tinggi' ? 2048 : 1024; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null } langit.surya.castShadow = level !== 'hemat'; scene.fog.density = level === 'hemat' ? .0095 : .0064;
   }
-  let berat = 0, hitung = 0; function pantau(raw) { if (gfx !== 'otomatis' || g.mode !== 'lari') return; berat = lerp(berat || 16, raw * 1000, .04); if (++hitung < 150) return; if (berat > 24) { hitung = 0; berat = 16; if (geser > .75) geser -= .15; else if (level !== 'hemat') { level = level === 'tinggi' ? 'sedang' : 'hemat'; geser = 1 } else return; ukur() } }
+  // Turunin grafik pelan-pelan kalau berat. Kalau udah diturunin tapi nggak jadi lebih cepat (misalnya HP lagi hemat daya, jadi memang dikunci 30 gambar per detik), balikin lagi dan berhenti
+  let berat = 0, hitung = 0, coba = null, kunci = false; function pantau(raw) {
+    if (gfx !== 'otomatis' || g.mode !== 'lari' || kunci) return; berat = lerp(berat || 16, raw * 1000, .04); if (++hitung < 150) return;
+    if (coba && berat > coba.berat * .92) { level = coba.level; geser = coba.geser; kunci = berat < 40; coba = null; hitung = 0; if (kunci) return ukur(); level = 'hemat'; geser = .85; kunci = true; return ukur() } coba = null; if (berat < 24) return;
+    const dulu = { berat, level, geser }; hitung = 0; berat = 0; if (geser > .75) geser -= .15; else if (level !== 'hemat') { level = level === 'tinggi' ? 'sedang' : 'hemat'; geser = 1 } else { kunci = true; return } coba = dulu; ukur() }
 
   // ================================================================ Tombol dan menu
   function ajak(f) { if (!support.hold(f)) f() }
@@ -258,7 +259,7 @@ export async function mulai(support) {
   $('jeda').onclick = () => g.mode === 'jeda' ? lanjut() : jeda();
   const label = () => { $('suara').setAttribute('aria-pressed', S.nyala); $('musik').textContent = 'Musik: ' + (S.musik ? 'nyala' : 'mati'); $('grafis').textContent = 'Grafis: ' + gfx }; label();
   $('suara').onclick = () => { S.nyala = !S.nyala; label(); $('suara').blur() }; $('musik').onclick = () => { S.musik = !S.musik; label() };
-  $('grafis').onclick = () => { gfx = { otomatis: 'tinggi', tinggi: 'hemat', hemat: 'otomatis' }[gfx]; store.set('grafis', gfx); level = gfx === 'otomatis' ? (hp ? 'sedang' : 'tinggi') : gfx; geser = 1; hitung = 0; ukur(); label() };
+  $('grafis').onclick = () => { gfx = { otomatis: 'tinggi', tinggi: 'hemat', hemat: 'otomatis' }[gfx]; store.set('grafis', gfx); level = gfx === 'otomatis' ? (hp ? 'sedang' : 'tinggi') : gfx; geser = 1; hitung = 0; berat = 0; coba = null; kunci = false; ukur(); label() };
   addEventListener('keydown', e => { if (support.box.open) return; const k = e.key.toLowerCase(), f = { arrowleft: () => pindah(-1), a: () => pindah(-1), arrowright: () => pindah(1), d: () => pindah(1), arrowup: lompat, w: lompat, ' ': lompat, arrowdown: guling, s: guling }[k]; if (k === 'escape' || k === 'p') { g.mode === 'jeda' ? lanjut() : jeda(); return } if (f && bisa()) { e.preventDefault(); if (!e.repeat) f() } });
   let jari = null; const view = $('view');
   view.addEventListener('pointerdown', e => { jari = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId) } catch {} });

@@ -56,5 +56,6 @@ Baca [ATURAN.md](ATURAN.md) sebelum ngedit atau main di localhost.
 - Musik: "Funked Up" (Joth), "Fast Cheerful punk rock lo-fi" (annandistance), "Funky Disco Beats to Boogie/Woogie to" (Fupi), semuanya CC0 dari OpenGameArt
 - Suara: "Crowd Shouting/Speaking Ambience" (StarNinjas), "100 CC0 SFX #2" (rubberduck), "Water Splash and sand footsteps" (peludo), semuanya CC0 dari OpenGameArt
 - Teriakan rombongan (`suara/taehyung.mp3`): meme sound ["Kpopers Strees Taehyung"](https://tuna.voicemod.net/sound/187a5ad1-1ad5-41b8-91a5-2b8deefc174d/) unggahan GatedStereoExpander95666 di Voicemod Tuna. Lisensinya nggak dicantumin, jadi haknya tetap punya pembuat aslinya
+- Tekstur jalan, tembok, dan atap, foto langit, dan pohon: [Poly Haven](https://polyhaven.com) (CC0)
 - Mesin 3D: [three.js](https://threejs.org) (MIT)
 - Huruf: Chango dan Rubik (SIL OFL)
